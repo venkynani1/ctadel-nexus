@@ -6,19 +6,21 @@ import { Button } from "./ui/button";
 import { Message } from "./ui/form";
 import { inputClass } from "./ui/form-styles";
 
-/** One Excel file. Checks the size first, because hosting refuses a larger request without a reason. */
+/** One file, Excel unless told otherwise. Checks the size first, because hosting refuses a larger request without a reason. */
 export function UploadForm({
   action,
   label,
   hint,
   submit,
   pendingLabel,
+  accept = ".xlsx",
 }: {
   action: (state: FormState, data: FormData) => Promise<FormState>;
   label: string;
   hint: string;
   submit: string;
   pendingLabel: string;
+  accept?: string;
 }) {
   const [state, run, pending] = useActionState(action, undefined);
   const [large, setLarge] = useState(false);
@@ -39,7 +41,7 @@ export function UploadForm({
         <input
           type="file"
           name="file"
-          accept=".xlsx"
+          accept={accept}
           required
           aria-describedby={hintId}
           className={cn(inputClass, "h-auto py-2")}

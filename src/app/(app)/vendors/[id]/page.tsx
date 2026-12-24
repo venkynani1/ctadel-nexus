@@ -33,7 +33,7 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
       select b.id, b.course_title, b.start_date::text as start, b.end_date::text as finish, s.label as status,
              a.name as account
       from training_batches b left join training_statuses s on s.key = b.status_key
-      left join accounts a on a.id = b.account_id
+      left join account_names a on a.id = b.account_id
       where b.vendor_id = ${id} and b.archived_at is null order by b.start_date desc nulls last limit 50`,
     enquiries: await tx`
       select e.id, e.created_at, r.course_title, bool_or(x.marked_sent_at is not null) as sent,

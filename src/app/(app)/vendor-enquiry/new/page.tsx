@@ -15,7 +15,8 @@ export default async function NewRequirement() {
   const [accounts, ai] = await Promise.all([
     withUser(
       user.id,
-      (tx) => tx`select name from accounts where archived_at is null order by lower(name)`,
+      (tx) =>
+        tx`select name from accounts where archived_at is null and merged_into is null order by lower(name)`,
     ),
     aiStatus(),
   ]);

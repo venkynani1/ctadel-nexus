@@ -7,7 +7,7 @@ import { feedbackDocuments, score, type FeedbackData } from "@/lib/documents/fee
 import { storeDocument } from "@/lib/documents/store";
 import { fileName, templateFile } from "@/lib/documents/template";
 import { manualForm, missingFields, splitComments } from "@/lib/feedback";
-import { applyImport, planImport } from "@/lib/metrics-import";
+import { applyImport, planImport } from "@/lib/workbook-import";
 import { parseMetricsWorkbook } from "@/lib/metrics-workbook";
 import { readSource } from "@/lib/source-file";
 import { actAs, actAsOwner, addUser, inTransaction, refused, sql } from "./db";
@@ -237,7 +237,7 @@ describe("Metrics workbook", () => {
         const plan = await planImport(tx, workbook, await parse(courses));
         const [v] =
           await tx`insert into workbook_versions ${tx({ workbook_id: workbook, version_no: ++n, file_name: "m.xlsx", storage_path: `t/${n}`, sha256: String(n), size_bytes: 1 })} returning id`;
-        await applyImport(tx, workbook, v.id, plan.changes);
+        await applyImport(tx, workbook, v.id, plan.changes, "ctadel_metrics");
         return plan.summary;
       };
       const mine =

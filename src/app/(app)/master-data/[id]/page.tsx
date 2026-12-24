@@ -5,9 +5,9 @@ import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/card";
 import { ActionForm } from "@/components/ui/form";
 import { can, requirePermission } from "@/lib/auth";
 import { withUser } from "@/lib/db";
-import type { ImportSummary } from "@/lib/metrics-import";
-import type { Cells } from "@/lib/metrics-workbook";
 import { cn, formatDateTime } from "@/lib/utils";
+import { isDate, WORKBOOK_NAMES, type Cells, type WorkbookKind } from "@/lib/workbook";
+import type { ImportSummary } from "@/lib/workbook-import";
 import { confirmImport, rejectImport } from "../actions";
 
 export const metadata: Metadata = { title: "Workbook version" };
@@ -15,12 +15,24 @@ export const metadata: Metadata = { title: "Workbook version" };
 type Change = {
   id: string;
   change_type: string;
+  sheet_name: string;
   row_number: number | null;
   before_cells: Cells | null;
   after_cells: Cells | null;
   issues: string[];
 };
-const title = (c: Change) => String((c.after_cells ?? c.before_cells)?.Course_Title ?? "").trim();
+const title = (c: Change) => {
+  const cells = c.after_cells ?? c.before_cells;
+  return String(cells?.Course_Title ?? cells?.["Training Name"] ?? "").trim();
+};
+/** The list of new trainings: heading, then the column that holds it on each kind of sheet. */
+const COLUMNS: [string, string[]][] = [
+  ["Account or location", ["Account Name/ Source_Request", "Unit/Account", "Location"]],
+  ["Trainer", ["Trainer Name", "Trainer"]],
+  ["Start", ["Course_Start_Date", "Start Date"]],
+  ["End", ["Course_End_Date", "End Date"]],
+  ["Status", ["Status"]],
+];
 const show = (v: unknown) => (v === null || v === undefined ? "blank" : String(v));
 
 export default async function VersionPage({ params }: { params: Promise<{ id: string }> }) {
@@ -30,14 +42,15 @@ export default async function VersionPage({ params }: { params: Promise<{ id: st
   const { version, changes } = await withUser(user.id, async (tx) => ({
     version: (
       await tx`
-        select v.version_no, v.file_name, v.status, v.is_active, v.created_at, r.id as run, r.summary, r.error
-        from workbook_versions v left join import_runs r on r.version_id = v.id
+        select v.version_no, v.file_name, v.status, v.is_active, v.created_at, w.kind, r.id as run, r.summary, r.error
+        from workbook_versions v join master_workbooks w on w.id = v.workbook_id
+        left join import_runs r on r.version_id = v.id
         where v.id = ${id} order by r.created_at desc limit 1`
     )[0],
     changes: await tx<Change[]>`
-      select c.id, c.change_type, c.row_number, c.before_cells, c.after_cells, c.issues
+      select c.id, c.change_type, c.sheet_name, c.row_number, c.before_cells, c.after_cells, c.issues
       from import_changes c join import_runs r on r.id = c.import_run_id
-      where r.version_id = ${id} order by c.row_number nulls last limit 5000`,
+      where r.version_id = ${id} order by c.sheet_name, c.row_number nulls last limit 5000`,
   }));
   if (!version) notFound();
   const s = version.summary as ImportSummary;
@@ -49,7 +62,7 @@ export default async function VersionPage({ params }: { params: Promise<{ id: st
   return (
     <>
       <PageHeader
-        title={`CTaDel Metrics, version ${version.version_no}`}
+        title={`${WORKBOOK_NAMES[version.kind as WorkbookKind]}, version ${version.version_no}`}
         description={`${version.file_name}, uploaded ${formatDateTime(version.created_at)}`}
       />
       <p className="mb-5">
@@ -115,16 +128,24 @@ export default async function VersionPage({ params }: { params: Promise<{ id: st
             <ul className="list-disc space-y-1 pl-5">
               {s.untitled.length > 0 && (
                 <li>
-                  {s.untitled.length === 1 ? "Row" : "Rows"} {s.untitled.join(", ")}: the course
-                  title is blank.
+                  The title is blank: {s.untitled.map((u) => `${u.sheet} row ${u.row}`).join(", ")}.
                 </li>
               )}
               {of("ambiguous").map((c) => (
                 <li key={c.id}>
-                  <span className="font-bold">{title(c)}</span>, row {c.row_number}. {c.issues[0]}
+                  <span className="font-bold">{title(c)}</span>, {c.sheet_name} row {c.row_number}.{" "}
+                  {c.issues[0]}
                 </li>
               ))}
             </ul>
+          </Card>
+        )}
+        {s.notes.length > 0 && (
+          <Card>
+            <CardTitle className="mb-3">Not imported</CardTitle>
+            {s.notes.map((n) => (
+              <p key={n}>{n}</p>
+            ))}
           </Card>
         )}
         {s.extra_columns.length > 0 && (
@@ -175,7 +196,7 @@ export default async function VersionPage({ params }: { params: Promise<{ id: st
                 <li key={c.id} className="py-2">
                   <span className="font-bold">{title(c)}</span>
                   <span className="block text-sm text-muted">
-                    Row {c.row_number}. {c.issues.join(". ")}.
+                    {c.sheet_name} row {c.row_number}. {c.issues.join(". ")}.
                   </span>
                 </li>
               ))}
@@ -189,7 +210,7 @@ export default async function VersionPage({ params }: { params: Promise<{ id: st
               <table className="w-full min-w-2xl text-left">
                 <thead>
                   <tr>
-                    {["Course", "Account", "Trainer", "Start", "End", "Status"].map((h) => (
+                    {["Course", ...COLUMNS.map(([h]) => h), "Sheet"].map((h) => (
                       <th key={h} className="pr-4 pb-2">
                         {h}
                       </th>
@@ -200,20 +221,18 @@ export default async function VersionPage({ params }: { params: Promise<{ id: st
                   {of("new").map((c) => (
                     <tr key={c.id} className="border-t border-line align-top">
                       <td className="py-2 pr-4">{title(c)}</td>
-                      {[
-                        "Account Name/ Source_Request",
-                        "Trainer Name",
-                        "Course_Start_Date",
-                        "Course_End_Date",
-                        "Status",
-                      ].map((k) => (
-                        <td
-                          key={k}
-                          className={cn("py-2 pr-4", k.endsWith("_Date") && "whitespace-nowrap")}
-                        >
-                          {show(c.after_cells?.[k])}
-                        </td>
-                      ))}
+                      {COLUMNS.map(([heading, names]) => {
+                        const value = names.map((n) => c.after_cells?.[n] ?? null).find(Boolean);
+                        return (
+                          <td
+                            key={heading}
+                            className={cn("py-2 pr-4", isDate(value) && "whitespace-nowrap")}
+                          >
+                            {show(value)}
+                          </td>
+                        );
+                      })}
+                      <td className="py-2">{c.sheet_name}</td>
                     </tr>
                   ))}
                 </tbody>

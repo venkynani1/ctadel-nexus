@@ -63,8 +63,7 @@ export const MODULES: ModuleDef[] = [
   {
     area: "training_reports",
     name: "Training Reports",
-    href: "/m/training-reports",
-    phase: 4,
+    href: "/training-reports",
     summary: "Monthly and annual reports in Excel and PowerPoint.",
   },
   {

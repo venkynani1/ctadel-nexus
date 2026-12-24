@@ -3,8 +3,9 @@
 Training and vendor operations for the CTaDel team: enquiries, trainer evaluations, feedback and
 management reports on one database. Next.js on Vercel, PostgreSQL and sign-in on Supabase.
 
-**Status:** Phases 1 to 3 of 6. Sign-in, users, permissions, the audit log and the dashboard work. So do the vendor
-database, requirement intake, enquiry emails, trainer evaluation forms, feedback reports and the Metrics import. The other menu items say which phase brings
+**Status:** Phases 1 to 4 of 6. Sign-in, users, permissions, the audit log and the dashboard work. So do the vendor
+database, requirement intake, enquiry emails, trainer evaluation forms, feedback reports, both workbook imports, and the
+monthly and annual reports in Excel and PowerPoint. The other menu items say which phase brings
 them. The app is not deployed yet.
 
 | Guide | For |
@@ -13,10 +14,11 @@ them. The app is not deployed yet.
 | [Deployment](docs/deployment.md) | Supabase and Vercel, first Super Admin |
 | [Vendor operations](docs/vendor-operations.md) | Vendors, requirements and enquiry emails |
 | [Evaluations and feedback](docs/evaluations-and-feedback.md) | Forms, reports and the Metrics import |
+| [Training reports](docs/training-reports.md) | Monthly and annual reports, report settings, accounts and logos |
 | [Administration](docs/administration.md) | Users, roles, exceptions and the AI provider |
 | [Backup and recovery](docs/backup-and-recovery.md) | Required on the free plan |
 | [Server interface](docs/api.md) | Endpoints, actions and security model |
-| Test reports: [Phase 1](docs/test-report-phase-1.md), [Phase 2](docs/test-report-phase-2.md), [Phase 3](docs/test-report-phase-3.md) | What was and was not tested |
+| Test reports: [Phase 1](docs/test-report-phase-1.md), [Phase 2](docs/test-report-phase-2.md), [Phase 3](docs/test-report-phase-3.md), [Phase 4](docs/test-report-phase-4.md) | What was and was not tested |
 
 ## Layout
 

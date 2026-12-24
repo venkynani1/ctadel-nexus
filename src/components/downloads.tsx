@@ -2,7 +2,12 @@ import { buttonVariants } from "./ui/button";
 
 export type DocumentLink = { id: string; file_name: string; created_at: Date };
 
-const KIND: Record<string, string> = { docx: "Word", pdf: "PDF" };
+const KIND: Record<string, string> = {
+  docx: "Word",
+  pdf: "PDF",
+  xlsx: "Excel",
+  pptx: "PowerPoint",
+};
 
 export function Downloads({ files, allowed }: { files: DocumentLink[]; allowed: boolean }) {
   if (!allowed)

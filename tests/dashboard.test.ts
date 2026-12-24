@@ -11,12 +11,13 @@ describe("monthly activity", () => {
   it("counts a training in every month it was active in, and leaves doubtful dates out", () =>
     inTransaction(async (tx) => {
       // A far-off year keeps this independent of any data already in the database.
-      await tx`insert into training_batches (course_title, start_date, end_date, date_quality, status_key) values
+      await tx`insert into training_batches (course_title, start_date, end_date, date_quality, status_key, source)
+        select t, s::date, e::date, q, k, 'requirement_status' from (values
         ('Spans three months', '2098-01-31', '2098-03-01', 'exact', 'completed'),
         ('Starts the year before', '2097-12-20', '2098-01-01', 'exact', 'completed'),
         ('Outside', '2097-05-01', '2097-05-02', 'exact', 'completed'),
-        ('Typing error in the year', '2098-06-01', '2004-06-02', 'suspect', 'scheduled')`;
-      const f = await trainingFigures(tx, 2098);
+        ('Typing error in the year', '2098-06-01', '2004-06-02', 'suspect', 'scheduled')) v (t, s, e, q, k)`;
+      const f = await trainingFigures(tx, 2098, "2098-12-31");
       expect(f.months.map((m) => m.value)).toEqual([2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
       expect(f.completed).toBe(2);
       expect(f.scheduled).toBe(0);

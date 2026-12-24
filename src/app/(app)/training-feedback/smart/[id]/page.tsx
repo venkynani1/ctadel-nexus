@@ -33,7 +33,7 @@ export default async function SmartReportPage({ params }: { params: Promise<{ id
                b.feedback_admin::float as score_admin, b.feedback_material::float as score_material,
                b.feedback_trainer::float as score_trainer, b.overall_rating::float as score_overall,
                a.name as account, b.source_status, b.source_notes
-        from training_batches b left join accounts a on a.id = b.account_id
+        from training_batches b left join account_names a on a.id = b.account_id
         where b.id = ${id} and b.source = 'ctadel_metrics' and b.archived_at is null`,
     ),
   ]);

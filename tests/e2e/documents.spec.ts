@@ -32,12 +32,15 @@ const wordText = (data: Buffer) =>
   strFromU8(unzipSync(new Uint8Array(data))["word/document.xml"]).replace(/<[^>]+>/g, "");
 const choose = async (data: Buffer) => {
   await page.goto("/master-data");
-  await page.getByLabel("Latest Metrics workbook").setInputFiles({
+  await page.getByLabel("Latest CTaDel Metrics workbook").setInputFiles({
     name: `Metrics ${run}.xlsx`,
     mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     buffer: data,
   });
-  await page.getByRole("button", { name: "Compare with current data" }).click();
+  await page
+    .locator("form", { has: page.getByLabel("Latest CTaDel Metrics workbook") })
+    .getByRole("button", { name: "Compare with current data" })
+    .click();
 };
 
 test("a trainer evaluation form is made, then filled with the result", async () => {

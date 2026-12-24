@@ -20,7 +20,7 @@ export default async function SmartSearchPage({ searchParams }: Props) {
              b.nominated, b.feedback_admin::float as admin, b.feedback_material::float as material,
              b.feedback_trainer::float as trainer, b.overall_rating::float as overall, a.name as account,
              (select count(*)::int from training_feedback f where f.batch_id = b.id) as reports
-      from training_batches b left join accounts a on a.id = b.account_id
+      from training_batches b left join account_names a on a.id = b.account_id
       where b.source = 'ctadel_metrics' and b.archived_at is null
         and (${q} = '' or b.course_title ilike ${like} or b.trainer_name ilike ${like} or a.name ilike ${like})
       order by b.start_date desc nulls last, b.course_title limit ${PAGE + 1} offset ${offset}`,

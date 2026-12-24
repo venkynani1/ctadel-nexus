@@ -1,4 +1,12 @@
 import type { Tx } from "./db";
+import { buildReport, COLUMN_KEYS, COLUMNS, groupBy, yearPeriod } from "./reports/figures";
+import {
+  lastChoices,
+  monthlyComparison,
+  reportRows,
+  reportSource,
+  reportYears,
+} from "./reports/source";
 
 export const MONTHS = [
   "Jan",
@@ -18,72 +26,51 @@ export const MONTHS = [
 type Row = { label: string; value: number };
 
 /**
- * Dashboard figures for one calendar year.
- * A training counts in every month it was active in: start <= month end and end >= month start.
- * Row-level security still applies, so callers must hide figures the user cannot read:
- * without permission a count comes back as zero, not as an error.
+ * Dashboard figures for one calendar year, by the same rules, source and choices as the reports, so
+ * the two always agree. Row-level security still applies, so callers must hide figures the user
+ * cannot read: without permission a count comes back as zero, not as an error.
  */
-export async function trainingFigures(tx: Tx, year: number) {
-  const from = `${year}-01-01`;
-  const to = `${year}-12-31`;
-  // Dates marked suspect (for example an end year of 2004) never reach a chart.
-  const active = tx`b.archived_at is null and b.date_quality = 'exact'
-                    and b.start_date <= ${to}::date and b.end_date >= ${from}::date`;
-  const [totals] = await tx`
-    select count(*) filter (where b.status_key = 'completed')::int as completed,
-           count(*) filter (where b.status_key = 'scheduled')::int as scheduled
-    from training_batches b where ${active}`;
-  const [other] = await tx`
-    select (select count(*)::int from training_batches
-            where archived_at is null and date_quality <> 'exact') as undated,
-           (select count(*)::int from training_requirements r
-            join training_statuses s on s.key = r.status_key
-            where r.archived_at is null and s.is_open) as active_requirements`;
-  const months = await tx<{ value: number }[]>`
-    select count(b.id)::int as value
-    from generate_series(${from}::date, ${to}::date, interval '1 month') m
-    left join training_batches b on ${active}
-      and b.start_date <= (m + interval '1 month - 1 day')::date and b.end_date >= m::date
-    group by m order by m`;
-  const accounts = await tx<Row[]>`
-    select coalesce(a.name, 'No account') as label, count(*)::int as value
-    from training_batches b left join accounts a on a.id = b.account_id
-    where ${active} group by 1 order by 2 desc, 1`;
-  const categories = await tx<Row[]>`
-    select coalesce(c.name, 'No category') as label, count(*)::int as value
-    from training_batches b left join training_categories c on c.id = b.category_id
-    where ${active} group by 1 order by 2 desc, 1`;
-  const statuses = await tx<Row[]>`
-    select coalesce(s.label, 'No status') as label, count(*)::int as value
-    from training_batches b left join training_statuses s on s.key = b.status_key
-    where ${active} group by s.label, s.sort_order order by s.sort_order nulls last`;
-  const years = await tx<{ year: number }[]>`
-    select distinct y::int as year
-    from training_batches b,
-         generate_series(extract(year from b.start_date)::int, extract(year from b.end_date)::int) y
-    where b.archived_at is null and b.date_quality = 'exact' order by 1 desc`;
+export async function trainingFigures(tx: Tx, year: number, today: string) {
+  const source = await reportSource(tx);
+  const rows = await reportRows(tx, source);
+  const choices = await lastChoices(tx, year);
+  const report = buildReport(rows, yearPeriod(year), choices.get(null), today);
+  const [intake] = await tx`
+    select count(*)::int as open from training_requirements r
+    join training_statuses s on s.key = r.status_key where r.archived_at is null and s.is_open`;
+  const bars = (groups: { name: string; total: number }[]) =>
+    groups.map((g) => ({ label: g.name, value: g.total }));
   return {
-    completed: totals.completed as number,
-    scheduled: totals.scheduled as number,
-    undated: other.undated as number,
-    activeRequirements: other.active_requirements as number,
-    months: MONTHS.map((label, i) => ({ label, value: months[i].value })),
-    accounts: topWithOther([...accounts]),
-    categories: topWithOther([...categories]),
-    statuses: [...statuses],
-    years: years.map((y) => y.year),
+    source,
+    total: report.totals.total,
+    completed: report.totals.completed,
+    scheduled: report.totals.scheduled,
+    undated: rows.filter((r) => r.column && r.dateQuality !== "exact").length,
+    // The workbook lists every requirement. Before it is uploaded, only the intake page has any.
+    activeRequirements: source.version
+      ? rows.filter((r) => r.column && r.column !== "completed" && r.column !== "cancelled").length
+      : (intake.open as number),
+    months: bars(monthlyComparison(rows, year, choices)),
+    accounts: topWithOther(bars(report.accounts)),
+    categories: topWithOther(bars(report.categories)),
+    statuses: COLUMN_KEYS.map((k) => ({ label: COLUMNS[k], value: report.totals[k] })).filter(
+      (s) => s.value > 0,
+    ),
+    years: await reportYears(tx, source),
   };
 }
 
 export async function vendorFigures(tx: Tx, year: number) {
   const [count] = await tx`select count(*)::int as total from vendors where archived_at is null`;
-  const engaged = await tx<Row[]>`
-    select v.name as label, count(*)::int as value
-    from training_batches b join vendors v on v.id = b.vendor_id
-    where b.archived_at is null and b.date_quality = 'exact'
-      and b.start_date <= ${`${year}-12-31`}::date and b.end_date >= ${`${year}-01-01`}::date
-    group by 1 order by 2 desc, 1`;
-  return { total: count.total as number, engaged: topWithOther([...engaged]) };
+  const rows = await reportRows(tx, await reportSource(tx));
+  const counted = buildReport(rows, yearPeriod(year)).counted.filter((r) => r.vendor);
+  const engaged = groupBy(counted, (r) => r.vendor!).sort(
+    (a, b) => b.total - a.total || a.name.localeCompare(b.name),
+  );
+  return {
+    total: count.total as number,
+    engaged: topWithOther(engaged.map((g) => ({ label: g.name, value: g.total }))),
+  };
 }
 
 export async function enquiryFigures(tx: Tx) {

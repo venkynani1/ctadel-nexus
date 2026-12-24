@@ -12,17 +12,19 @@ import {
   trainingFigures,
   vendorFigures,
 } from "@/lib/dashboard";
+import { today } from "@/lib/dates";
 import { withUser } from "@/lib/db";
-import { MODULES, type Area } from "@/lib/modules";
+import { MODULES, type Action, type Area } from "@/lib/modules";
 import { formatDateTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-const QUICK_ACTIONS: { area: Area; label: string; href?: string }[] = [
+const QUICK_ACTIONS: { area: Area; label: string; href?: string; right?: Action }[] = [
   { area: "vendor_enquiry", label: "Create vendor enquiry", href: "/vendor-enquiry/new" },
   { area: "trainer_evaluation", label: "Evaluate a trainer", href: "/trainer-evaluation/new" },
   { area: "training_feedback", label: "Create feedback report", href: "/training-feedback/smart" },
-  { area: "training_reports", label: "Generate monthly report" },
+  { area: "training_reports", label: "Generate a training report" },
+  { area: "master_data", label: "Upload latest workbook", right: "manage" },
 ];
 
 type Props = { searchParams: Promise<{ year?: string | string[] }> };
@@ -40,7 +42,7 @@ export default async function DashboardPage({ searchParams }: Props) {
   const { training, vendors, enquiries, feedback, reports, activity } = await withUser(
     user.id,
     async (tx) => ({
-      training: await trainingFigures(tx, year),
+      training: await trainingFigures(tx, year, today()),
       vendors: can(user, "vendors", "view") ? await vendorFigures(tx, year) : null,
       enquiries: can(user, "vendor_enquiry", "view") ? await enquiryFigures(tx) : null,
       feedback: can(user, "training_feedback", "view") ? await feedbackFigures(tx, year) : null,
@@ -63,7 +65,7 @@ export default async function DashboardPage({ searchParams }: Props) {
   const years = [...new Set([thisYear, year, ...training.years])].sort((a, b) => b - a);
   const hasTraining = training.months.some((m) => m.value > 0);
   const none = `No training is recorded for ${year} yet.`;
-  const actions = QUICK_ACTIONS.filter((a) => can(user, a.area, "create")).map((a) => ({
+  const actions = QUICK_ACTIONS.filter((a) => can(user, a.area, a.right ?? "create")).map((a) => ({
     ...a,
     def: MODULES.find((m) => m.area === a.area)!,
   }));
@@ -108,7 +110,10 @@ export default async function DashboardPage({ searchParams }: Props) {
       )}
 
       {hasTraining && (
-        <p className="mb-5 text-muted">Training figures come from the CTaDel Metrics workbook.</p>
+        <p className="mb-5 text-muted">
+          Training figures come from the {training.source.name} workbook and follow the same rules
+          as the reports. Feedback scores come from CTaDel Metrics.
+        </p>
       )}
 
       <div className="grid gap-5 lg:grid-cols-2">

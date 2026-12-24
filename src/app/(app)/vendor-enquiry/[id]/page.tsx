@@ -29,7 +29,8 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
     if (!r) return null;
     return {
       r,
-      accounts: await tx`select name from accounts where archived_at is null order by lower(name)`,
+      accounts:
+        await tx`select name from accounts where archived_at is null and merged_into is null order by lower(name)`,
       statuses: await tx`select key, label from training_statuses order by sort_order`,
       enquiries: await tx`
         select e.id, e.mode, e.created_at, count(x.id)::int as recipients,

@@ -93,7 +93,7 @@ export function Message({ state }: { state: FormState }) {
 }
 
 const never = () => () => {};
-const useHydrated = () =>
+export const useHydrated = () =>
   useSyncExternalStore(
     never,
     () => true,

@@ -4,7 +4,8 @@ There is no public API. `GET /api/health` reports whether the database answers a
 `GET /vendors/export` downloads the vendor workbook (`vendors.export`), or the empty import template with
 `?template` (`vendors.manage`). `GET /documents/{id}` downloads a generated document (view permission on
 its module, plus `export` on that module or on `documents`). `GET /master-data/{id}/file` downloads an original workbook
-(`master_data.export` or `manage`). Everything else runs through server-rendered pages and these server actions:
+(`master_data.export` or `manage`). `GET /master-data/accounts/{id}/logo` shows an account logo (`master_data.view`).
+Everything else runs through server-rendered pages and these server actions:
 
 | Action | Permission |
 | --- | --- |
@@ -25,6 +26,9 @@ its module, plus `export` on that module or on `documents`). `GET /master-data/{
 | `saveResult` | `trainer_evaluation.edit` |
 | `createManual`, `createSmart`, `tidyComments` | `training_feedback.create` |
 | `uploadWorkbook`, `restoreVersion`, `confirmImport`, `rejectImport` | `master_data.manage` |
+| `generateReport` | `training_reports.create` |
+| `saveSource`, `saveStatuses` (report settings) | `master_data.manage` |
+| `showAs`, `separate`, `saveLogo`, `removeLogo` (accounts) | `master_data.manage` |
 | `saveAi`, `testAi`, `disconnectAi` | `integrations.manage` |
 
 ## Security model
