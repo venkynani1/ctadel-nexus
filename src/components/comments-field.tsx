@@ -5,25 +5,21 @@ import { tidyComments } from "@/app/(app)/training-feedback/actions";
 import { Button } from "./ui/button";
 import { TextAreaField } from "./ui/form";
 
-export function CommentsField({ aiReady, initial = "" }: { aiReady: boolean; initial?: string }) {
-  const [value, setValue] = useState(initial);
+export function CommentsField({ aiReady }: { aiReady: boolean }) {
+  const [value, setValue] = useState("");
   const [original, setOriginal] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   return (
     <div className="space-y-2">
       <TextAreaField
-        label="Comments"
+        label="Participants' comments"
         name="comments"
         rows={8}
         value={value}
         readOnly={busy}
         onChange={(e) => setValue(e.target.value)}
-        hint={
-          initial
-            ? "One comment on each line. These are written from the ratings. Change them, or paste what participants wrote."
-            : "One comment on each line."
-        }
+        hint="Paste what the participants wrote, one comment on each line. The report shows it word for word."
       />
       {error && (
         <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-bad">
@@ -51,7 +47,7 @@ export function CommentsField({ aiReady, initial = "" }: { aiReady: boolean; ini
               })
             }
           >
-            {busy ? "Improving…" : "Improve with AI"}
+            {busy ? "Fixing…" : "Fix spelling with AI"}
           </Button>
           {original !== null && !busy && (
             <Button
