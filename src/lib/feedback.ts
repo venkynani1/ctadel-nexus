@@ -21,8 +21,12 @@ export function averageScore(
   return Math.round((scores.reduce((a, b) => a + b, 0) / 3) * 10) / 10;
 }
 
+/** One comment a line. A cell with line breaks is pasted from Excel in quotes and stays one comment. */
 export const splitComments = (text: string) =>
   text
+    .replace(/^"((?:[^"]|"")*\n(?:[^"]|"")*)"$/gm, (_, cell: string) =>
+      cell.replace(/""/g, '"').replace(/\s*\r?\n\s*/g, " "),
+    )
     .split(/\r?\n/)
     .map((l) => l.replace(/^\s*(?:[•●▪*-]|\d+[.)])\s+/, "").trim())
     .filter(Boolean);
@@ -71,87 +75,3 @@ export const manualForm = reportForm
   .refine((v) => !v.start_date || !v.end_date || v.end_date >= v.start_date, {
     message: "The end date is before the start date.",
   });
-
-type Level = "excellent" | "good" | "fair" | "low";
-const levelOf = (v: number): Level =>
-  v >= 4.5 ? "excellent" : v >= 4 ? "good" : v >= 3 ? "fair" : "low";
-
-/** What a rating of each level says, in the participants' view. Each has wordings to choose from. */
-const WORDS: Record<
-  "score_overall" | "score_trainer" | "score_material" | "score_admin",
-  Record<Level, string[]>
-> = {
-  score_overall: {
-    excellent: [
-      "Overall, participants found the training excellent.",
-      "Participants were very satisfied with the training as a whole.",
-      "Overall, the training was very well received by the participants.",
-    ],
-    good: [
-      "Overall, participants found the training good.",
-      "Participants were satisfied with the training as a whole.",
-      "Overall, the training was well received by the participants.",
-    ],
-    fair: ["Overall, participants found the training satisfactory."],
-    low: ["Overall, the training did not meet the participants' expectations."],
-  },
-  score_trainer: {
-    excellent: [
-      "The trainer's delivery was excellent.",
-      "Participants were very happy with the way the trainer delivered the sessions.",
-      "Participants thought very highly of the trainer's delivery.",
-    ],
-    good: [
-      "The trainer's delivery was good.",
-      "Participants were happy with the way the trainer delivered the sessions.",
-      "Participants liked the trainer's delivery.",
-    ],
-    fair: ["The trainer's delivery was satisfactory, with room to improve."],
-    low: ["Participants expected better delivery from the trainer."],
-  },
-  score_material: {
-    excellent: [
-      "The training design and methodology were excellent.",
-      "Participants were very happy with how the training was designed.",
-      "Participants thought very highly of the training design and methodology.",
-    ],
-    good: [
-      "The training design and methodology were good.",
-      "Participants were happy with how the training was designed.",
-      "Participants liked the training design and methodology.",
-    ],
-    fair: ["The training design and methodology were satisfactory, with room to improve."],
-    low: ["Participants expected a better training design and methodology."],
-  },
-  score_admin: {
-    excellent: [
-      "The training was very well organised.",
-      "Participants were very happy with the training administration.",
-      "The training administration was excellent.",
-    ],
-    good: [
-      "The training was well organised.",
-      "Participants were happy with the training administration.",
-      "The training administration was good.",
-    ],
-    fair: ["The training administration was satisfactory, with room to improve."],
-    low: ["Participants expected better training administration."],
-  },
-};
-
-/**
- * Comments from the participants' point of view that say no more than the ratings do. Details and
- * quotes are never made up, because readers take this box as what participants really said.
- */
-export function commentsFromRatings(f: FeedbackFields): string[] {
-  // The same training always reads the same, while different trainings vary.
-  const pick = [...f.course_title].reduce((n, c) => n + c.codePointAt(0)!, 0);
-  return (["score_overall", "score_trainer", "score_material", "score_admin"] as const).flatMap(
-    (key, i) => {
-      const value = f[key];
-      if (value === null) return [];
-      const options = WORDS[key][levelOf(value)];
-      return [options[(pick + i) % options.length]];
-    },
-  );
-}

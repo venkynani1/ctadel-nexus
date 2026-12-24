@@ -105,22 +105,18 @@ test("the Metrics workbook is previewed, imported, updated and restored", async 
   await expect(page).toHaveURL(/master-data$/);
 });
 
-test("a feedback report starts from the ratings and takes comments", async () => {
+test("a feedback report shows the ratings and the pasted comments", async () => {
   await page.goto("/training-feedback");
   await page.getByLabel("Search trainings").fill(`account ${run}`);
   await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("link", { name: `Java ${run} - Batch 1` }).click();
   const comments = page.getByLabel("Comments");
-  await expect(comments).toHaveValue(
-    /training.*\n.*trainer.*\n.*design.*\n.*(organised|administration)/,
-  );
-  const first = (await comments.inputValue()).split("\n")[0];
-  await comments.fill(`${await comments.inputValue()}\nLoved the labs`);
+  await expect(comments).toHaveValue("");
+  await comments.fill("Good\nI have learned a lot from the training");
   await page.getByLabel("Prepared by").fill("Asha Rao");
   const word = await download("Download Word");
   expect(word.name).toBe(`Java ${run} - Batch 1_FeedbackForm.docx`);
-  expect(wordText(word.data)).toContain("Loved the labs");
-  expect(wordText(word.data)).toContain(first);
+  expect(wordText(word.data)).toContain("I have learned a lot from the training");
   const pdf = await download("Download PDF");
   expect(pdf.data.subarray(0, 5).toString()).toBe("%PDF-");
   await comments.fill("line\n".repeat(80));
@@ -128,7 +124,7 @@ test("a feedback report starts from the ratings and takes comments", async () =>
   await expect(page.getByText(/lines too long for the one-page form/)).toBeVisible();
 });
 
-test("a training that is not in the workbook is typed in, and AI tidies its comments", async () => {
+test("a training that is not in the workbook is typed in, and AI corrects its comments", async () => {
   await page.goto("/administration/ai");
   await page.getByLabel("API key").fill("test-key-1234");
   await page.getByRole("button", { name: "Test and save" }).click();
@@ -140,7 +136,7 @@ test("a training that is not in the workbook is typed in, and AI tidies its comm
   await page.getByLabel("Training Design and Methodology").fill("4.5");
   await page.getByLabel("Trainer Delivery").fill("5");
   await page.getByLabel("Comments").fill("labs usefull\nmore time 4 questions");
-  await page.getByRole("button", { name: "Improve with AI" }).click();
+  await page.getByRole("button", { name: "Fix spelling with AI" }).click();
   await expect(page.getByLabel("Comments")).toHaveValue(/The labs were useful\./);
   const text = wordText((await download("Download Word")).data);
   expect(text).toContain("More time for questions would help.");

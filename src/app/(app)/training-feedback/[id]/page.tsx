@@ -7,7 +7,6 @@ import { Card, PageHeader } from "@/components/ui/card";
 import { aiStatus } from "@/lib/ai/config";
 import { requirePermission } from "@/lib/auth";
 import { withUser } from "@/lib/db";
-import { commentsFromRatings } from "@/lib/feedback";
 import { ratedTrainings } from "@/lib/ratings";
 
 export const metadata: Metadata = { title: "Feedback report" };
@@ -30,11 +29,7 @@ export default async function FeedbackReportPage({ params }: { params: Promise<{
           <ReportFacts f={training} />
         </Card>
         <Card>
-          <FeedbackDownload
-            aiReady={ai.connected}
-            preparedBy={user.fullName}
-            comments={commentsFromRatings(training).join("\n")}
-          >
+          <FeedbackDownload aiReady={ai.connected} preparedBy={user.fullName}>
             <input type="hidden" name="training" value={training.id} />
           </FeedbackDownload>
         </Card>

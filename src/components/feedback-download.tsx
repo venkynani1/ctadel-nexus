@@ -6,12 +6,10 @@ import { Field } from "./ui/form";
 export function FeedbackDownload({
   aiReady,
   preparedBy,
-  comments,
   children,
 }: {
   aiReady: boolean;
   preparedBy: string;
-  comments?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -23,7 +21,7 @@ export function FeedbackDownload({
       ]}
     >
       {children}
-      <CommentsField aiReady={aiReady} initial={comments} />
+      <CommentsField aiReady={aiReady} />
       <Field
         label="Prepared by"
         name="prepared_by"

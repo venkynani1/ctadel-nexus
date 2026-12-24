@@ -6,7 +6,7 @@ import { evaluationDocx } from "@/lib/documents/evaluation";
 import { feedbackDocuments, score, type FeedbackData } from "@/lib/documents/feedback";
 import { fileName, templateFile } from "@/lib/documents/template";
 import { readEvaluation, type EvaluationData } from "@/lib/evaluation";
-import { averageScore, commentsFromRatings, manualForm, splitComments } from "@/lib/feedback";
+import { averageScore, manualForm, splitComments } from "@/lib/feedback";
 import { ratedTrainings } from "@/lib/ratings";
 import { applyImport, planImport } from "@/lib/workbook-import";
 import { parseMetricsWorkbook } from "@/lib/metrics-workbook";
@@ -167,17 +167,6 @@ describe("feedback form", () => {
     expect(averageScore(v)).toBeNull();
     expect(averageScore({ score_admin: 4, score_material: 4.5, score_trainer: 5 })).toBe(4.5);
   });
-  it("writes comments that say what the ratings say", () => {
-    const none = { ...manualForm.parse(form), course_title: "" };
-    expect(commentsFromRatings(none)).toEqual([]);
-    const rated = { ...none, score_overall: 4.5, score_trainer: 4, score_material: 3.5 };
-    expect(commentsFromRatings({ ...rated, score_admin: 2 })).toEqual([
-      "Overall, participants found the training excellent.",
-      "Participants were happy with the way the trainer delivered the sessions.",
-      "The training design and methodology were satisfactory, with room to improve.",
-      "Participants expected better training administration.",
-    ]);
-  });
   it("refuses impossible values", () => {
     for (const bad of [
       { score_admin: "6" },
@@ -187,6 +176,12 @@ describe("feedback form", () => {
     ])
       expect(manualForm.safeParse({ ...form, ...bad }).success).toBe(false);
   });
+  it("keeps an Excel cell with line breaks as one comment", () =>
+    expect(splitComments('Good\r\n"Very ""good"" session.\nThank you"\r\n"Quoted" word')).toEqual([
+      "Good",
+      'Very "good" session. Thank you',
+      '"Quoted" word',
+    ]));
   it("splits pasted lines without their bullets", () =>
     expect(splitComments("• One\r\n\n2. Two\n- Three\n-4 degrees")).toEqual([
       "One",
