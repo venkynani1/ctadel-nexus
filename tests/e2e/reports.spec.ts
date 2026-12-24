@@ -61,14 +61,15 @@ test("a monthly report shows its checks, follows the choices and downloads", asy
   await page.getByRole("button", { name: "Generate Report", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Monthly report, October 2026" })).toBeVisible();
   // A tick from an earlier test run would point to another record, so the start is always the same.
-  await expect(figure("Total requirements")).toHaveText("7");
+  await expect(figure("Total requirements")).toHaveText("6");
   await expect(page.getByText("1 training has no usable dates")).toBeVisible();
   await expect(page.getByText("1 training looks entered twice")).toBeVisible();
+  await expect(page.getByText("1 training began earlier and still ran")).toBeVisible();
 
   await page.getByLabel(`Kafka${run}`).check();
   await expect(figure("WIP")).toHaveText("1");
   await page.getByLabel(new RegExp(`Prompt Design${run}`)).check();
-  await expect(figure("Completed")).toHaveText("3");
+  await expect(figure("Completed")).toHaveText("2");
   await page.getByLabel("Note on the overview slide (optional)").fill(`** Note${run}`);
 
   const deck = await make("PowerPoint");
@@ -107,7 +108,7 @@ test("a sheet can be left out, and a status can count elsewhere", async () => {
   await expect(page.getByText("Saved. New reports count statuses")).toBeVisible();
   await page.goto("/training-reports/review?month=10&year=2026");
   await expect(figure("Cancelled")).toHaveText("0");
-  await expect(figure("Completed")).toHaveText("4");
+  await expect(figure("Completed")).toHaveText("3");
 
   await page.goto("/training-reports/settings");
   await page.getByLabel("Demand Based").check();

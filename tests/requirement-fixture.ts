@@ -34,7 +34,7 @@ export const requirementWorkbook = (
     "Test",
   );
 
-/** October 2026: 4 completed, 2 on going, 1 cancelled, 1 WIP without dates, 1 repeated across sheets. */
+/** October 2026: 3 completed, 2 on going, 1 cancelled, 1 WIP without dates, 1 repeated across sheets, 1 from September. */
 export const OCTOBER = (tag = "") => ({
   year: [
     `Sep|CTaDel|Java${tag} - Batch 1|Acme${tag}|Internal|2026-09-28|2026-10-02|Completed|Asha|T One||`,

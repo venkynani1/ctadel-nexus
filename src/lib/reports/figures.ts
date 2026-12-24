@@ -45,8 +45,6 @@ export type CountedRow = ReportRow & {
   column: Column;
   /** Set when the training was completed after the period, so at its end it was still running. */
   ranOn: boolean;
-  /** Began before the period. */
-  carriedOver: boolean;
 };
 export type Candidate = { row: ReportRow; reason: string };
 export type Pair = { first: CountedRow; second: CountedRow };
@@ -114,14 +112,19 @@ const nameMonth = (v: string | null) => {
 };
 const index = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
 
-export const isActive = (r: ReportRow, p: Period) =>
-  r.dateQuality === "exact" && r.start! <= p.to && r.end! >= p.from;
+/** The team counts a training once, in the month it began, as in its November 2026 presentation. */
+export const beganIn = (r: ReportRow, p: Period) =>
+  r.dateQuality === "exact" && r.start! >= p.from && r.start! <= p.to;
+const stillRunningIn = (r: ReportRow, p: Period) =>
+  r.dateQuality === "exact" && r.start! < p.from && r.end! >= p.from;
 
 const cameInDuring = (r: ReportRow, p: Period) =>
   r.receivedMonth !== null && r.receivedMonth >= p.from && r.receivedMonth <= p.to;
 /** The rows that can change a report of this period. */
 export const relevantRows = (rows: ReportRow[], p: Period) =>
-  rows.filter((r) => isActive(r, p) || cameInDuring(r, p) || candidateReason(r, p));
+  rows.filter(
+    (r) => beganIn(r, p) || stillRunningIn(r, p) || cameInDuring(r, p) || candidateReason(r, p),
+  );
 
 /**
  * Why a training without usable dates may belong to this period. The app never assigns a date: a
@@ -137,12 +140,13 @@ export function candidateReason(r: ReportRow, p: Period): string | null {
       ? `Dates look wrong: ${r.start} to ${r.end}`
       : null;
   const received = r.receivedMonth ? index(r.receivedMonth) : null;
-  const real = [r.start, r.end].filter((d): d is string => d !== null);
-  if (real.some((d) => inside(index(d))))
+  // Only the start decides. The end helps when nothing is known about the start.
+  const real = r.start ?? (r.startText ? null : r.end);
+  if (real && inside(index(real)))
     return `Dates are not complete: ${r.start ?? r.startText ?? "blank"} to ${r.end ?? r.endText ?? "blank"}`;
-  for (const text of [r.startText, r.endText]) {
-    const month = nameMonth(text);
-    if (!month) continue;
+  const text = nameMonth(r.startText) ? r.startText : r.endText;
+  const month = r.start ? null : nameMonth(text);
+  if (month) {
     // Without a received month (a December that fits two years), either year is possible.
     const years = [p.year - 1, p.year];
     const possible = years
@@ -155,7 +159,7 @@ export function candidateReason(r: ReportRow, p: Period): string | null {
     received !== null
       ? inside(received)
       : p.type === "annual" || (p.month === 12 && nameMonth(r.receivedText) === 12);
-  return open && cameIn && !nameMonth(r.startText) && !nameMonth(r.endText) && !real.length
+  return open && cameIn && !nameMonth(r.startText) && !nameMonth(r.endText) && !r.start && !r.end
     ? `Came in ${r.receivedText ?? "without a month"} and has no dates yet`
     : null;
 }
@@ -210,7 +214,9 @@ export type Report = {
   totals: Totals;
   categories: Group[];
   accounts: Group[];
-  /** Ran in the period, but the status is not one the report counts. */
+  /** Began earlier and still ran in the period. Named, but counted in the month they began. */
+  continuing: ReportRow[];
+  /** Began in the period, but the status is not one the report counts. */
   otherStatus: ReportRow[];
   candidates: Candidate[];
   duplicates: Pair[];
@@ -229,25 +235,26 @@ export function buildReport(
   const add = new Set(choices.add);
   const drop = new Set(choices.leaveOut);
   const candidates: Candidate[] = [];
+  const continuing: ReportRow[] = [];
   const otherStatus: ReportRow[] = [];
   const leftOut: ReportRow[] = [];
   const all: CountedRow[] = [];
   for (const r of rows) {
     const reason = candidateReason(r, period);
-    const active = isActive(r, period);
-    if (!active && !reason) continue;
+    const began = beganIn(r, period);
+    if (r.column && stillRunningIn(r, period)) continuing.push(r);
+    if (!began && !reason) continue;
     if (!r.column) {
       otherStatus.push(r);
       continue;
     }
     if (reason) candidates.push({ row: r, reason });
-    if (!active && !add.has(r.id)) continue;
-    const ranOn = active && r.column === "completed" && r.end! > period.to;
+    if (!began && !add.has(r.id)) continue;
+    const ranOn = began && r.column === "completed" && r.end! > period.to;
     all.push({
       ...r,
       column: ranOn ? "ongoing" : r.column,
       ranOn,
-      carriedOver: active && r.start! < period.from,
     });
   }
   const duplicates: Pair[] = [];
@@ -283,6 +290,7 @@ export function buildReport(
     totals,
     categories,
     accounts,
+    continuing,
     otherStatus,
     candidates,
     duplicates,
@@ -327,6 +335,11 @@ function check(r: Report, add: Set<string>, today: string): Check[] {
     "Duplicates",
     r.leftOut,
     `${plural(r.leftOut.length, "repeated row", "repeated rows")} left out by choice.`,
+  );
+  warn(
+    "Began earlier",
+    r.continuing,
+    `${plural(r.continuing.length, "training", "trainings")} began earlier and still ran in this period. Counted where they began, not here.`,
   );
   const words = [...new Set(r.otherStatus.map((x) => x.status ?? "blank"))].join(", ");
   warn(
