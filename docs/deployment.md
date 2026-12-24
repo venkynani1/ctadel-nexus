@@ -12,7 +12,7 @@ Checked on the Neon and Vercel websites on 24 December 2026. Check again if you 
 | Neon: 100 compute hours a month | The database sleeps after 5 minutes without use and wakes by itself. At the smallest size this is about 400 hours awake a month. If it is used up, the app stops until the next month. |
 | Neon: 5 GB of data transfer a month | Downloads and backups count. If it is used up, the app stops until the next month. |
 | Neon: 6 hours of restore history, no scheduled backups | Follow [Backup and recovery](backup-and-recovery.md) every week. |
-| Neon has no region in India | Singapore is the closest. Data is stored there. |
+| The app and its database must be in the same region | Every page asks the database several questions, one after another. The live Neon project is in Washington, D.C. (`iad1`), so `vercel.json` runs the app there too. To move, create a Neon project in the new region and change `regions` in `vercel.json` with it. Neon has no region in India. Singapore (`sin1`) is the closest. |
 | Vercel requests up to 4.5 MB | Uploads are limited to 4 MB. |
 | Vercel functions up to 300 seconds, 4 hours of processor time a month | A report from the real workbooks takes a few seconds. |
 | Vercel daily jobs run once a day, some time in the chosen hour | The daily synchronization starts between 07:00 and 08:00 India time. |
@@ -42,7 +42,7 @@ Vercel's free plan refuses private code whose latest commit is by Claude or a co
 ## 3. Connect Neon
 
 1. In the project, open **Storage**, choose **Create Database** and then **Neon**.
-2. Region **Singapore**, **Auth off**, the **Free** plan. The region cannot be changed later, and the app runs beside it.
+2. The region named in `vercel.json` (now Washington, D.C., `iad1`), **Auth off**, the **Free** plan. The region cannot be changed later, and the app must run beside it.
 3. Connect it to this project for **Production only**. Untick Preview and Development, or test versions of the app would use the
    real data. Leave the name prefix empty. Vercel then fills in `DATABASE_URL` by itself.
 4. Open **Deployments**, and choose **Redeploy** on the last one. The build creates the tables and the first Super Admin.
