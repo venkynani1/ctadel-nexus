@@ -1,3 +1,4 @@
+import { validDay } from "./dates";
 import type { Tx } from "./db";
 
 export type AuditEntry = {
@@ -6,23 +7,120 @@ export type AuditEntry = {
   actor_email: string | null;
   /** The user a change was made to, when the entry is about a user. */
   subject: string | null;
+  /** The name of the record, when it has one. */
+  label?: string | null;
   action: string;
   entity: string;
   entity_id: string | null;
   details: Record<string, unknown>;
 };
 
+/** What the log can be narrowed to. Entries match by the kind of record they are about. */
+export const AUDIT_AREAS: Record<string, { label: string; entities: string[] }> = {
+  access: {
+    label: "Sign-ins, users and permissions",
+    entities: [
+      "session",
+      "profiles",
+      "user_permissions",
+      "role_permissions",
+      "app_settings",
+      "audit_logs",
+    ],
+  },
+  vendors: {
+    label: "Vendors and trainers",
+    entities: [
+      "vendors",
+      "vendor_contacts",
+      "vendor_aliases",
+      "vendor_trainers",
+      "vendor_quotations",
+      "trainers",
+    ],
+  },
+  enquiries: {
+    label: "Requirements and enquiries",
+    entities: ["training_requirements", "vendor_enquiries", "enquiry_recipients"],
+  },
+  documents: {
+    label: "Evaluations, feedback, reports and documents",
+    entities: [
+      "trainer_evaluations",
+      "training_feedback",
+      "feedback_responses",
+      "report_runs",
+      "documents",
+    ],
+  },
+  master_data: {
+    label: "Workbooks and accounts",
+    entities: [
+      "workbook_versions",
+      "import_runs",
+      "training_batches",
+      "commercial_records",
+      "accounts",
+      "account_aliases",
+      "reporting_sources",
+      "training_statuses",
+      "status_mappings",
+    ],
+  },
+  integrations: {
+    label: "Integrations and AI",
+    entities: [
+      "integrations",
+      "integration_credentials",
+      "storage_locations",
+      "workbook_sources",
+      "forms_connections",
+      "assistant",
+    ],
+  },
+};
+
+export type AuditFilters = { q?: string; area?: string; from?: string; to?: string };
+
+/** Reads the filters from the address. Anything that is not a real value is left out. */
+export function auditFilters(params: Record<string, string | string[] | undefined>) {
+  const get = (name: string) => {
+    const v = params[name];
+    return typeof v === "string" ? v.trim().slice(0, 100) : "";
+  };
+  return {
+    q: get("q"),
+    area: Object.hasOwn(AUDIT_AREAS, get("area")) ? get("area") : "",
+    from: validDay(get("from")),
+    to: validDay(get("to")),
+  };
+}
+
 /** Newest first. Row-level security limits the log to people who can view administration. */
-export function readAudit(tx: Tx, { q = "", before = null as string | null, limit = 50 } = {}) {
+export function readAudit(
+  tx: Tx,
+  {
+    q = "",
+    area = "",
+    from = "",
+    to = "",
+    before = null as string | null,
+    limit = 50,
+  }: AuditFilters & { before?: string | null; limit?: number } = {},
+) {
   const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   return tx<AuditEntry[]>`
     select l.id::text, l.occurred_at, l.actor_email, l.action, l.entity, l.entity_id, l.details,
-           p.email as subject
+           p.email as subject, audit_label(l.entity, l.entity_id) as label
     from audit_logs l
     left join profiles p on p.id::text = l.entity_id or p.id::text = l.details ->> 'user_id'
     where (${before}::bigint is null or l.id < ${before}::bigint)
+      and (${area} = '' or l.entity = any(${AUDIT_AREAS[area]?.entities ?? []}))
+      and (${from} = '' or l.occurred_at >= (nullif(${from}, '')::date)::timestamp at time zone 'Asia/Kolkata')
+      and (${to} = '' or l.occurred_at < (nullif(${to}, '')::date + 1)::timestamp at time zone 'Asia/Kolkata')
       and (${q} = '' or l.actor_email ilike ${like} or l.action ilike ${like}
-           or l.entity ilike ${like} or l.details::text ilike ${like} or p.email ilike ${like})
+           or l.entity ilike ${like} or l.details::text ilike ${like} or p.email ilike ${like}
+           or audit_label(l.entity, l.entity_id) ilike ${like})
     order by l.id desc limit ${limit}`;
 }
 
@@ -34,6 +132,8 @@ const SENTENCES: Record<string, string> = {
   login: "signed in",
   password_changed: "changed their password",
   ai_extraction: "read a requirement with AI",
+  assistant_question: "asked the AI assistant",
+  audit_exported: "exported the audit log",
   ai_connected: "connected the AI provider",
   ai_disconnected: "disconnected the AI provider",
   enquiry_marked_sent: "marked a vendor email as sent",
@@ -70,9 +170,12 @@ const singular = (s: string) =>
 const show = (v: unknown) => (v === null || v === undefined ? "blank" : String(v));
 
 /** One readable line for an audit entry, without the actor. */
-export function describeAudit({ action, entity, details, subject }: AuditEntry): string {
+export function describeAudit({ action, entity, details, subject, label }: AuditEntry): string {
+  if (action === "file_downloaded") return `downloaded ${label ?? "a file"}`;
+  if (action === "workbook_imported" && label && "new" in details)
+    return `imported ${label}: ${details.new} new, ${details.changed} changed, ${details.missing} missing`;
   if (action === "password_reset") return `reset the password of ${show(subject)}`;
-  if (SENTENCES[action]) return SENTENCES[action];
+  if (SENTENCES[action]) return SENTENCES[action] + (label ? `: ${label}` : "");
   const what = ENTITIES[entity] ?? singular(entity.replaceAll("_", " "));
   const verb = VERBS[action] ?? action;
   if (entity === "profiles" && action === "insert")
@@ -90,6 +193,7 @@ export function describeAudit({ action, entity, details, subject }: AuditEntry):
     }
     return name;
   });
-  const which = entity === "profiles" && subject ? ` ${subject}` : "";
+  const named = label ?? (entity === "profiles" ? subject : null);
+  const which = named ? ` ${named}` : "";
   return `${verb} ${what}${which}${changes.length ? `: ${changes.join(", ")}` : ""}`;
 }

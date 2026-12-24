@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { saveAttendance } from "@/lib/attendance";
 import { requirePermission } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { databaseMessage } from "@/lib/form-error";
@@ -82,13 +83,18 @@ export async function confirmImport(versionId: string): Promise<FormState> {
         join stored_files f on f.path = v.storage_path
         where v.id = ${id} and v.workbook_id = ${workbook} and v.status = 'preview'`;
       if (!version) throw refuse("This preview is no longer open. Upload the workbook again");
-      const plan = await planImport(tx, workbook, await parseWorkbook(Buffer.from(version.data)));
+      const parsed = await parseWorkbook(Buffer.from(version.data));
+      const plan = await planImport(tx, workbook, parsed);
       if (plan.summary.fingerprint !== version.fingerprint)
         throw refuse("The records changed after this preview. Upload the workbook again");
+      await tx`select set_config('nexus.importing', 'on', true)`;
       await applyImport(tx, workbook, id, plan.changes, kind);
+      if (parsed.kind === "ctadel_metrics") await saveAttendance(tx, id, parsed.attendance ?? []);
       await tx`update import_runs set status = 'applied', confirmed_by = ${user.id}, finished_at = now()
                where id = ${version.run}`;
-      await tx`select write_audit('workbook_imported', 'workbook_versions', ${id}, '{}')`;
+      const { new: added, modified, possible_deletion: missing } = plan.summary;
+      await tx`select write_audit('workbook_imported', 'workbook_versions', ${id},
+                 ${tx.json({ new: added, changed: modified, missing })})`;
     });
   } catch (cause) {
     const message = (() => {

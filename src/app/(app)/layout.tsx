@@ -9,7 +9,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     key: m.area as NavItem["key"],
     name: m.name,
     href: m.href,
-    phase: m.phase,
   }));
   // Everyone can reach their own account.
   items.push({ key: "settings", name: "Settings", href: "/settings" });

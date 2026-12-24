@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { strFromU8, unzipSync } from "fflate";
 import { readSheet } from "read-excel-file/node";
+import type { AttendanceBlock } from "./attendance-sheet";
 import { FileError, zipEntries } from "./source-file";
 
 export type Cells = Record<string, string | number | boolean | null>;
@@ -81,6 +82,8 @@ export type ParsedWorkbook = {
   extraColumns: string[];
   /** What was seen in the file but not imported, in words. */
   notes: string[];
+  /** Only in the Metrics workbook. */
+  attendance?: AttendanceBlock[];
 };
 
 export const squash = (v: unknown) =>

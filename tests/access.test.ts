@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { ACTIONS, PERMISSION_AREAS } from "@/lib/modules";
+import { addAttendance } from "./attendance-fixture";
 import { actAs, actAsOwner, addUser, inTransaction, refused, sql } from "./db";
 
 afterAll(() => sql.end());
@@ -9,6 +10,23 @@ describe("schema", () => {
     const open = await sql`select relname from pg_class
       where relnamespace = 'nexus'::regnamespace and relkind = 'r' and not relrowsecurity`;
     expect(open).toHaveLength(0);
+  });
+
+  it("gives nobody but the app's own role a way in", async () => {
+    const open = await sql`
+      select p.proname from pg_proc p where pronamespace = 'nexus'::regnamespace
+        and (has_function_privilege('public', p.oid, 'execute')
+             or (p.prosecdef and not coalesce(p.proconfig::text, '') like '%search_path%'))`;
+    expect(open.map((r) => r.proname)).toEqual([]);
+    const [secret] = await sql`
+      select has_table_privilege('nexus_app', 'nexus.integration_credentials', 'select') as credentials,
+             has_table_privilege('nexus_app', 'nexus.rate_limits', 'select') as limits,
+             has_table_privilege('nexus_app', 'nexus.audit_logs', 'insert, update, delete') as log`;
+    expect(secret).toEqual({ credentials: false, limits: false, log: false });
+    const views = await sql`select relname from pg_class
+      where relnamespace = 'nexus'::regnamespace and relkind = 'v'
+        and not coalesce(reloptions::text, '') like '%security_invoker=true%'`;
+    expect(views).toHaveLength(0);
   });
 
   it("has the same permission list as the app", async () => {
@@ -46,12 +64,7 @@ describe("permissions", () => {
       const admin = await addUser(tx, "admin");
       const [vendor] = await tx`insert into vendors (name) values ('Vendor A') returning id`;
       await tx`insert into vendor_quotations (vendor_id, course_title) values (${vendor.id}, 'Course')`;
-      const [batch] =
-        await tx`insert into training_batches (course_title) values ('Course') returning id`;
-      const [session] = await tx`insert into training_sessions (batch_id, session_date)
-        values (${batch.id}, '2026-01-05') returning id`;
-      await tx`insert into attendance_records (session_id, employee_id, source_value)
-        values (${session.id}, 'E1', 'P')`;
+      await addAttendance(tx);
       await actAs(tx, viewer);
       expect(await tx`select 1 from vendor_quotations`).toHaveLength(0);
       expect(await tx`select 1 from attendance_records`).toHaveLength(0);

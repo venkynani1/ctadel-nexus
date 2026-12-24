@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
+import { attendanceNote } from "./attendance";
 import type { Tx } from "./db";
 import { parseMetricsWorkbook } from "./metrics-workbook";
 import { looksLikeRequirements, parseRequirementWorkbook } from "./requirement-workbook";
@@ -29,6 +30,7 @@ export type ImportSummary = Record<Change["type"], number> & {
   extra_columns: string[];
   sheets: string[];
   notes: string[];
+  attendance?: string;
 };
 
 export const parseWorkbook = async (data: Buffer) =>
@@ -140,6 +142,7 @@ export async function planImport(tx: Tx, workbookId: string, parsed: ParsedWorkb
     extra_columns: parsed.extraColumns,
     sheets: parsed.sheets,
     notes: parsed.notes,
+    attendance: parsed.attendance && (await attendanceNote(tx, parsed.attendance)),
   };
   return { changes, summary };
 }

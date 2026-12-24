@@ -1,7 +1,7 @@
 export const ACTIONS = ["view", "create", "edit", "export", "manage"] as const;
 export type Action = (typeof ACTIONS)[number];
 
-/** Permission areas. The last two are sensitive data that sits inside other modules. */
+/** Permission areas. Vendor rates and attendance are sensitive data that sits inside other modules. */
 export const PERMISSION_AREAS = {
   dashboard: "Dashboard",
   vendor_enquiry: "Vendor Enquiry AI",
@@ -16,6 +16,7 @@ export const PERMISSION_AREAS = {
   settings: "Application settings",
   vendor_commercials: "Vendor rates and costs",
   attendance: "Attendance records",
+  assistant: "AI Assistant",
 } as const;
 export type Area = keyof typeof PERMISSION_AREAS;
 
@@ -23,8 +24,6 @@ export type ModuleDef = {
   area: Area;
   name: string;
   href: string;
-  /** Development phase that delivers the module. Absent once it is live. */
-  phase?: number;
   summary: string;
 };
 
@@ -34,6 +33,12 @@ export const MODULES: ModuleDef[] = [
     name: "Dashboard",
     href: "/dashboard",
     summary: "Training and vendor activity at a glance.",
+  },
+  {
+    area: "assistant",
+    name: "AI Assistant",
+    href: "/assistant",
+    summary: "Answers questions from the records you are allowed to see.",
   },
   {
     area: "vendor_enquiry",
@@ -81,8 +86,7 @@ export const MODULES: ModuleDef[] = [
   {
     area: "documents",
     name: "Document Repository",
-    href: "/m/documents",
-    phase: 6,
+    href: "/documents",
     summary: "Every generated and uploaded document, searchable by course, account and vendor.",
   },
   {

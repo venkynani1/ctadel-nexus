@@ -1,46 +1,74 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, EmptyState } from "@/components/ui/card";
-import { inputClass } from "@/components/ui/form-styles";
-import { requirePermission } from "@/lib/auth";
-import { auditActor, describeAudit, readAudit } from "@/lib/audit";
+import { Field, SelectField } from "@/components/ui/form";
+import { AUDIT_AREAS, auditActor, auditFilters, describeAudit, readAudit } from "@/lib/audit";
+import { can, requirePermission } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { formatDateTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Audit log" };
 const PAGE = 50;
 
-type Props = { searchParams: Promise<{ q?: string | string[]; before?: string | string[] }> };
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function AuditPage({ searchParams }: Props) {
   const actor = await requirePermission("administration", "view");
   const params = await searchParams;
-  const q = (typeof params.q === "string" ? params.q : "").trim().slice(0, 100);
+  const filters = auditFilters(params);
   const before =
     typeof params.before === "string" && /^\d{1,18}$/.test(params.before) ? params.before : null;
 
-  const rows = await withUser(actor.id, (tx) => readAudit(tx, { q, before, limit: PAGE + 1 }));
+  const rows = await withUser(actor.id, (tx) =>
+    readAudit(tx, { ...filters, before, limit: PAGE + 1 }),
+  );
   const page = rows.slice(0, PAGE);
   const next = rows.length > PAGE ? page[page.length - 1].id : null;
+  const kept = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
+  const filtered = Object.keys(kept).length > 0;
 
   return (
     <Card>
-      <form className="mb-4 flex max-w-lg gap-2">
-        <label className="flex-1">
-          <span className="sr-only">Search the audit log</span>
-          <input
+      <form key={JSON.stringify(kept)} className="mb-5 space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field
+            label="Search"
             name="q"
-            defaultValue={q}
-            placeholder="Search by person, action or record"
-            className={inputClass}
+            defaultValue={filters.q}
+            placeholder="Person, action or record"
           />
-        </label>
-        <button className={buttonVariants({ variant: "outline" })}>Search</button>
+          <SelectField label="About" name="area" defaultValue={filters.area}>
+            <option value="">Everything</option>
+            {Object.entries(AUDIT_AREAS).map(([key, { label }]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
+          <Field label="From" name="from" type="date" defaultValue={filters.from} />
+          <Field label="To" name="to" type="date" defaultValue={filters.to} />
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <Button type="submit">Show</Button>
+          {can(actor, "administration", "export") && page.length > 0 && (
+            <a
+              href={`/administration/audit/export?${new URLSearchParams(kept)}`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Download as Excel
+            </a>
+          )}
+          {filtered && (
+            <Link href="/administration/audit" className="text-blue-600 hover:underline">
+              Clear filters
+            </Link>
+          )}
+        </div>
       </form>
       {page.length === 0 ? (
         <EmptyState>
-          {q ? "Nothing in the log matches your search." : "Nothing has been logged yet."}
+          {filtered ? "Nothing in the log matches these filters." : "Nothing has been logged yet."}
         </EmptyState>
       ) : (
         <ol className="divide-y divide-line">
@@ -58,7 +86,7 @@ export default async function AuditPage({ searchParams }: Props) {
       )}
       {next && (
         <Link
-          href={`/administration/audit?${new URLSearchParams({ ...(q && { q }), before: next })}`}
+          href={`/administration/audit?${new URLSearchParams({ ...kept, before: next })}`}
           className={buttonVariants({ variant: "outline", className: "mt-4" })}
         >
           Older entries

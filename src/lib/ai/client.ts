@@ -60,7 +60,7 @@ async function askAnthropic<T extends z.ZodType>(
       ...fallback,
     });
     if (response.stop_reason !== "end_turn")
-      throw new AiError("The AI could not complete this. Try again or enter the details yourself.");
+      throw new AiError("The AI could not complete this. Try again.");
     const text = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
     return readObject(text, schema);
   } catch (error) {
@@ -152,8 +152,6 @@ export function readObject<T extends z.ZodType>(text: string, schema: T): z.infe
   try {
     return schema.parse(JSON.parse(text));
   } catch {
-    throw new AiError(
-      "The AI returned an unusable answer. Try again or enter the details yourself.",
-    );
+    throw new AiError("The AI returned an unusable answer. Try again.");
   }
 }

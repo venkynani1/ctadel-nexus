@@ -23,3 +23,11 @@ export function dateRange(start: string | null, end: string | null) {
 
 /** 2026-11-23 becomes "23-11-2026", as written on the evaluation form. */
 export const formDate = (iso: string) => iso.split("-").reverse().join("-");
+
+/** A real day from a web address, or "". The 30th of February would stop a query. */
+export const validDay = (v: string) =>
+  /^\d{4}-\d\d-\d\d$/.test(v) &&
+  !Number.isNaN(Date.parse(v)) &&
+  new Date(v).toISOString().slice(0, 10) === v
+    ? v
+    : "";

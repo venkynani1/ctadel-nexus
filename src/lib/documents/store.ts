@@ -8,7 +8,10 @@ export const CONTENT_TYPES = {
   pdf: "application/pdf",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  png: "image/png",
+  jpg: "image/jpeg",
 };
+export type FileType = keyof typeof CONTENT_TYPES;
 
 export const sha256 = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 
@@ -24,6 +27,8 @@ export async function storeDocument(
   file: { name: string; data: Buffer },
   record: {
     kind:
+      | "vendor_quotation"
+      | "trainer_profile"
       | "trainer_evaluation"
       | "training_feedback"
       | "monthly_excel"
@@ -54,12 +59,16 @@ export async function storeDocument(
   return saved.id as string;
 }
 
-export function download(name: string, type: string, data: Uint8Array) {
+/** Browsers show these themselves. Everything else is only offered as a download. */
+export const canPreview = (contentType: string) =>
+  [CONTENT_TYPES.pdf, CONTENT_TYPES.png, CONTENT_TYPES.jpg].includes(contentType);
+
+export function download(name: string, type: string, data: Uint8Array, inline = false) {
   const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
   return new Response(new Uint8Array(data), {
     headers: {
       "Content-Type": type,
-      "Content-Disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`,
+      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`,
       "Cache-Control": "private, no-store",
     },
   });

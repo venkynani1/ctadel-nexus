@@ -14,6 +14,7 @@ import {
 } from "@/lib/dashboard";
 import { today } from "@/lib/dates";
 import { withUser } from "@/lib/db";
+import { DOCUMENT_KINDS, readFilters, repositoryItems } from "@/lib/documents/repository";
 import { MODULES, type Action, type Area } from "@/lib/modules";
 import { formatDateTime } from "@/lib/utils";
 
@@ -39,20 +40,19 @@ export default async function DashboardPage({ searchParams }: Props) {
   );
   const year = Number.isInteger(asked) && asked >= 2000 && asked <= 2100 ? asked : thisYear;
 
-  const { training, vendors, enquiries, feedback, reports, activity, alerts } = await withUser(
-    user.id,
-    async (tx) => ({
+  const { training, vendors, enquiries, feedback, reports, activity, alerts, recent } =
+    await withUser(user.id, async (tx) => ({
       training: await trainingFigures(tx, year, today()),
       vendors: can(user, "vendors", "view") ? await vendorFigures(tx, year) : null,
       enquiries: can(user, "vendor_enquiry", "view") ? await enquiryFigures(tx) : null,
       feedback: can(user, "training_feedback", "view") ? await feedbackFigures(tx, year) : null,
       reports: can(user, "training_reports", "view") ? await monthlyReports(tx) : null,
       activity: can(user, "administration", "view") ? await readAudit(tx, { limit: 6 }) : null,
+      recent: can(user, "documents", "view") ? await repositoryItems(tx, readFilters({}), 6) : null,
       alerts: can(user, "integrations", "view")
         ? await tx`select name from integrations where last_error is not null order by name`
         : [],
-    }),
-  );
+    }));
 
   const kpis = [
     { label: "Total vendors", value: vendors?.total },
@@ -164,22 +164,37 @@ export default async function DashboardPage({ searchParams }: Props) {
             <ul className="divide-y divide-line">
               {actions.map(({ area, label, href, def }) => (
                 <li key={area} className="flex items-center justify-between py-2.5">
-                  {def.phase ? (
-                    <>
-                      <span className="text-muted">{label}</span>
-                      <span className="text-sm text-muted">Arrives in Phase {def.phase}</span>
-                    </>
-                  ) : (
-                    <Link
-                      href={href ?? def.href}
-                      className="font-bold text-blue-600 hover:underline"
-                    >
-                      {label}
-                    </Link>
-                  )}
+                  <Link href={href ?? def.href} className="font-bold text-blue-600 hover:underline">
+                    {label}
+                  </Link>
                 </li>
               ))}
             </ul>
+          </Card>
+        )}
+        {recent && (
+          <Card>
+            <CardTitle className="mb-3">Recent documents and enquiries</CardTitle>
+            {recent.length === 0 ? (
+              <EmptyState>No documents yet.</EmptyState>
+            ) : (
+              <ul className="space-y-3">
+                {recent.map((r) => (
+                  <li key={r.id} className="break-words">
+                    <Link
+                      href={`/documents?${new URLSearchParams({ q: r.name.slice(0, 100) })}`}
+                      className="text-blue-600 hover:underline"
+                    >
+                      {r.name}
+                    </Link>
+                    <span className="block text-sm text-muted">
+                      {DOCUMENT_KINDS[r.kind]}, {formatDateTime(r.created_at)}
+                      {r.person && `, ${r.person}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
         )}
         {activity && (

@@ -5,6 +5,7 @@ import { ActionForm, Field, SelectField, TextAreaField } from "@/components/ui/f
 import { VendorForm } from "@/components/vendor-form";
 import { can, requirePermission } from "@/lib/auth";
 import { withUser } from "@/lib/db";
+import { DOCUMENT_KINDS, UPLOAD_KINDS } from "@/lib/documents/repository";
 import { formatDate } from "@/lib/enquiry-email";
 import { formatMoney } from "@/lib/utils";
 import { addQuotation, saveContact, saveTrainer, updateVendor } from "../actions";
@@ -45,6 +46,15 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
       ? await tx`select id, course_title, trainer_name, evaluated_on::text as day, decision
                  from trainer_evaluations where vendor_id = ${id} order by evaluated_on desc limit 50`
       : [],
+    files: can(user, "documents", "view")
+      ? await tx`select id, name, kind, file_type, created_at from repository_items
+                 where source = 'document' and archived_at is null and kind = any(${[...UPLOAD_KINDS]})
+                   and id in (select id from documents where vendor_id = ${id})
+                 order by created_at desc limit 50`
+      : [],
+    mayAddFiles: (
+      await tx`select may_add_document('vendor_quotation') or may_add_document('trainer_profile') as yes`
+    )[0].yes as boolean,
     feedback: seesFeedback
       ? await tx`select f.id, f.course_title, f.trainer_name, f.score_trainer, f.score_overall
                  from training_feedback f join training_batches b on b.id = f.batch_id
@@ -197,6 +207,40 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
             </ul>
           )}
         </Card>
+
+        {can(user, "documents", "view") && (
+          <Card>
+            <CardTitle className="mb-3">Quotation and profile files</CardTitle>
+            {d.files.length === 0 ? (
+              <EmptyState>No files from this vendor yet.</EmptyState>
+            ) : (
+              <ul className="divide-y divide-line">
+                {d.files.map((f) => (
+                  <li key={f.id} className="py-2 break-words">
+                    {can(user, "documents", "export") ? (
+                      <a href={`/documents/${f.id}`} className="text-blue-600 hover:underline">
+                        {f.name}
+                      </a>
+                    ) : (
+                      f.name
+                    )}
+                    <span className="block text-sm text-muted">{DOCUMENT_KINDS[f.kind]}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {d.mayAddFiles && (
+              <p className="mt-3">
+                <a
+                  href={`/documents/new?vendor=${id}`}
+                  className="font-bold text-blue-600 hover:underline"
+                >
+                  Add a file
+                </a>
+              </p>
+            )}
+          </Card>
+        )}
 
         {can(user, "vendor_enquiry", "view") && (
           <Card>

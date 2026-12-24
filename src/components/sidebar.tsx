@@ -14,6 +14,7 @@ import {
   Plug,
   Settings,
   ShieldCheck,
+  Sparkles,
   Users,
   X,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import { cn } from "@/lib/utils";
 
 const ICONS = {
   dashboard: LayoutDashboard,
+  assistant: Sparkles,
   vendor_enquiry: Mail,
   vendors: Users,
   trainer_evaluation: ClipboardCheck,
@@ -37,7 +39,7 @@ const ICONS = {
   settings: Settings,
 };
 
-export type NavItem = { key: keyof typeof ICONS; name: string; href: string; phase?: number };
+export type NavItem = { key: keyof typeof ICONS; name: string; href: string };
 
 export function Sidebar({ items, name, role }: { items: NavItem[]; name: string; role: string }) {
   const pathname = usePathname();
@@ -66,7 +68,7 @@ export function Sidebar({ items, name, role }: { items: NavItem[]; name: string;
       >
         <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
           <ul className="space-y-0.5">
-            {items.map(({ key, name: label, href, phase }) => {
+            {items.map(({ key, name: label, href }) => {
               const Icon = ICONS[key] ?? FileText;
               const active = pathname === href || pathname.startsWith(`${href}/`);
               return (
@@ -84,11 +86,6 @@ export function Sidebar({ items, name, role }: { items: NavItem[]; name: string;
                   >
                     <Icon className="size-4.5 shrink-0" aria-hidden />
                     <span className="flex-1">{label}</span>
-                    {phase && (
-                      <span className={cn("text-sm", active ? "text-muted" : "text-tint-100/70")}>
-                        Phase {phase}
-                      </span>
-                    )}
                   </Link>
                 </li>
               );

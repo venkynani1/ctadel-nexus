@@ -37,14 +37,17 @@ export function Pager({
   q,
   page,
   more,
+  params,
 }: {
   path: string;
   q: string;
   page: number;
   more: boolean;
+  /** Other filters to keep. */
+  params?: Record<string, string>;
 }) {
   const link = (p: number) =>
-    `${path}?${new URLSearchParams({ ...(q && { q }), page: String(p) })}`;
+    `${path}?${new URLSearchParams({ ...params, ...(q && { q }), page: String(p) })}`;
   return (
     <div className="mt-4 flex gap-4">
       {page > 1 && (

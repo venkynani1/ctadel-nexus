@@ -148,6 +148,12 @@ export default async function VersionPage({ params }: { params: Promise<{ id: st
             ))}
           </Card>
         )}
+        {s.attendance && (
+          <Card>
+            <CardTitle className="mb-3">Attendance</CardTitle>
+            <p>{s.attendance}</p>
+          </Card>
+        )}
         {s.extra_columns.length > 0 && (
           <Card>
             <CardTitle>Columns the app does not use</CardTitle>

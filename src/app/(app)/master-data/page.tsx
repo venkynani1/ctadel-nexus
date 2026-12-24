@@ -73,7 +73,19 @@ export default async function MasterDataPage() {
             </Card>
           );
         })}
-        <Card className="min-w-0 lg:col-span-2">
+        {can(user, "attendance", "view") && (
+          <Card className="min-w-0">
+            <CardTitle>Attendance</CardTitle>
+            <p className="mb-4 text-muted">
+              The attendance lists of the CTaDel Metrics workbook, beside the training they belong
+              to.
+            </p>
+            <Link href="/master-data/attendance" className={buttonVariants({ variant: "outline" })}>
+              Open attendance
+            </Link>
+          </Card>
+        )}
+        <Card className="min-w-0">
           <CardTitle>Accounts</CardTitle>
           <p className="mb-4 text-muted">
             Join different spellings of one account, and add logos for the PowerPoint report.

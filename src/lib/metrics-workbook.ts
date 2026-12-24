@@ -1,4 +1,5 @@
 import "server-only";
+import { ATTENDANCE_SHEET, parseAttendance } from "./attendance-sheet";
 import { FileError } from "./source-file";
 import {
   days,
@@ -77,13 +78,15 @@ export async function parseMetricsWorkbook(data: Buffer): Promise<ParsedWorkbook
     if (title) rows.push(readRow(row, cells, title, get));
     else untitled.push({ sheet: METRICS_SHEET, row });
   }
+  const attendance = await parseAttendance(data, sheets);
   return {
     kind: "ctadel_metrics",
-    sheets: [METRICS_SHEET],
+    sheets: attendance.blocks.length ? [METRICS_SHEET, ATTENDANCE_SHEET] : [METRICS_SHEET],
     rows,
     untitled,
     extraColumns: table.extra,
-    notes: [],
+    notes: attendance.notes,
+    attendance: attendance.blocks,
   };
 }
 

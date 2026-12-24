@@ -16,6 +16,36 @@ const requirement = {
   lab_requirements: null,
   additional_instructions: null,
 };
+const NO_FILTER = {
+  course: [],
+  account: [],
+  vendor: [],
+  trainer: [],
+  category: [],
+  status: [],
+  year: null,
+  month: null,
+  upcoming: false,
+  feedback_missing: false,
+  workbook: null,
+  group_by: null,
+};
+/** Looks up first, then answers from what came back. "invent" makes it add a figure of its own. */
+function assistant(body) {
+  const question = body.split("<question>").pop();
+  if (!body.includes("<lookup_results>")) {
+    const lookup = question.includes("hourly rate") ? "quotations" : "report_totals";
+    return {
+      lookups: [{ ...NO_FILTER, lookup, year: lookup === "quotations" ? null : 2026 }],
+      answer: null,
+    };
+  }
+  if (question.includes("invent")) return { lookups: [], answer: "There were 987654 trainings." };
+  if (body.includes("refused. This person"))
+    return { lookups: [], answer: "You do not have access to vendor rates and costs." };
+  const total = body.match(/All of 2026 \| (\d+)/)?.[1];
+  return { lookups: [], answer: `The year 2026 has ${total} trainings.` };
+}
 createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
@@ -24,7 +54,9 @@ createServer(async (req, res) => {
     ? { ok: true }
     : body.includes("participant_comments")
       ? { comments: ["The labs were useful.", "More time for questions would help."] }
-      : requirement;
+      : body.includes("the assistant inside CTaDel NEXUS")
+        ? assistant(body)
+        : requirement;
   res.writeHead(authorized ? 200 : 401, { "content-type": "application/json" });
   res.end(
     JSON.stringify(

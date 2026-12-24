@@ -16,8 +16,8 @@ export function ListTable({
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-navy-800 text-white">
           <tr>
-            {head.map((h) => (
-              <th key={h} className="px-4 py-3">
+            {head.map((h, i) => (
+              <th key={i} className="px-4 py-3">
                 {h}
               </th>
             ))}

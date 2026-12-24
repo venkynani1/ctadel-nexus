@@ -14,6 +14,7 @@ export function UploadForm({
   submit,
   pendingLabel,
   accept = ".xlsx",
+  children,
 }: {
   action: (state: FormState, data: FormData) => Promise<FormState>;
   label: string;
@@ -21,6 +22,8 @@ export function UploadForm({
   submit: string;
   pendingLabel: string;
   accept?: string;
+  /** Fields that go with the file. */
+  children?: React.ReactNode;
 }) {
   const [state, run, pending] = useActionState(action, undefined);
   const [large, setLarge] = useState(false);
@@ -36,6 +39,7 @@ export function UploadForm({
         if (!tooLarge) startTransition(() => run(data));
       }}
     >
+      {children}
       <label className="block">
         <span className="mb-1 block font-bold text-navy-800">{label}</span>
         <input
