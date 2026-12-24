@@ -27,7 +27,7 @@ export async function readWorkbook(kind: WorkbookKind, data: Buffer) {
 export async function openPreview(
   tx: Tx,
   file: { kind: WorkbookKind; name: string; data: Buffer; parsed: ParsedWorkbook },
-  source: { userId: string | null; origin: "upload" | "sharepoint" | "onedrive" },
+  userId: string,
 ) {
   const workbook = await lockWorkbook(tx, file.kind);
   const hash = sha256(file.data);
@@ -41,9 +41,9 @@ export async function openPreview(
            where workbook_id = ${workbook} and status = 'preview'`;
   const path = await storeFile(tx, "master_workbook", file.name, file.data);
   const [version] = await tx`
-    insert into workbook_versions (workbook_id, version_no, file_name, storage_path, sha256, size_bytes, status, uploaded_by, origin)
+    insert into workbook_versions (workbook_id, version_no, file_name, storage_path, sha256, size_bytes, status, uploaded_by)
     select ${workbook}, coalesce(max(version_no), 0) + 1, ${file.name}, ${path}, ${hash}, ${file.data.length},
-           'preview', ${source.userId}, ${source.origin}
+           'preview', ${userId}
     from workbook_versions where workbook_id = ${workbook} returning id`;
   await savePreview(tx, version.id, await planImport(tx, workbook, file.parsed));
   return version.id as string;

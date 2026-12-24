@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
+import { EmailEditor } from "@/components/email-editor";
 import { RequirementFields } from "@/components/requirement-fields";
-import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/card";
+import { Card, CardTitle, PageHeader } from "@/components/ui/card";
 import { ActionForm, SelectField } from "@/components/ui/form";
-import { VendorPicker } from "@/components/vendor-picker";
 import { can, requirePermission } from "@/lib/auth";
 import { withUser } from "@/lib/db";
-import { describeDates } from "@/lib/enquiry-email";
-import { formatDateTime } from "@/lib/utils";
-import { vendorOptions } from "@/lib/vendor-suggestions";
-import { createEnquiry, updateRequirement } from "../actions";
+import {
+  describeDates,
+  enquiryBody,
+  enquirySubject,
+  type EmailRequirement,
+} from "@/lib/enquiry-email";
+import { updateRequirement } from "../actions";
 
 export const metadata: Metadata = { title: "Requirement" };
 
@@ -18,7 +21,6 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
   const user = await requirePermission("vendor_enquiry", "view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const canDraft = can(user, "vendor_enquiry", "create") && can(user, "vendors", "view");
 
   const d = await withUser(user.id, async (tx) => {
     const [r] = await tx`
@@ -32,23 +34,30 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
       accounts:
         await tx`select name from accounts where archived_at is null and merged_into is null order by lower(name)`,
       statuses: await tx`select key, label from training_statuses order by sort_order`,
-      enquiries: await tx`
-        select e.id, e.mode, e.created_at, count(x.id)::int as recipients,
-               count(x.marked_sent_at)::int as sent, count(x.replied_at)::int as replied
-        from vendor_enquiries e join enquiry_recipients x on x.enquiry_id = e.id
-        where e.requirement_id = ${id} group by e.id order by e.created_at desc`,
-      vendors: canDraft
-        ? await vendorOptions(tx, { course: r.course_title, topics: r.topics })
-        : [],
     };
   });
   if (!d) notFound();
   const { r } = d;
+  const email: EmailRequirement = {
+    course: r.course_title,
+    topics: r.topics,
+    trainer_profile: r.trainer_profile,
+    start_date: r.start_date,
+    end_date: r.end_date,
+    dates_text: r.dates_text,
+    duration: r.duration_text,
+    mode: r.mode,
+    location: r.location,
+    participants: r.participants,
+    lab_requirements: r.lab_requirements,
+    additional_instructions: r.additional_instructions,
+  };
+  const body = enquiryBody(email, user.fullName);
   const facts: [string, string | number | null][] = [
     ["Account", r.account],
     ["Topics", r.topics.join(", ") || null],
     ["Trainer profile", r.trainer_profile],
-    ["Tentative dates", describeDates(r as never)],
+    ["Tentative dates", describeDates(email)],
     ["Duration", r.duration_text],
     ["Mode", r.mode],
     ...(r.mode === "Virtual" ? [] : [["Location", r.location] as [string, string | null]]),
@@ -59,6 +68,7 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
 
   return (
     <>
+      <BackLink href="/vendor-enquiry">Vendor Enquiry</BackLink>
       <PageHeader title={r.course_title} description={`Status: ${r.status ?? "not set"}`} />
       <div className="space-y-5">
         <Card>
@@ -117,57 +127,13 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
           )}
         </Card>
 
-        {d.enquiries.length > 0 && (
-          <Card>
-            <CardTitle className="mb-3">Emails drafted</CardTitle>
-            <ul className="divide-y divide-line">
-              {d.enquiries.map((e) => (
-                <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                  <Link
-                    href={`/vendor-enquiry/emails/${e.id}`}
-                    className="font-bold text-blue-600 hover:underline"
-                  >
-                    {e.mode === "group" ? "Group email" : "Individual emails"} to {e.recipients}{" "}
-                    {e.recipients === 1 ? "contact" : "contacts"}
-                  </Link>
-                  <span className="text-sm text-muted">{formatDateTime(e.created_at)}</span>
-                  <Badge tone={e.replied ? "good" : "neutral"}>
-                    {e.sent === 0 ? "Draft" : `${e.sent} sent, ${e.replied} replied`}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-
-        {canDraft && (
-          <Card>
-            <CardTitle>Choose vendors</CardTitle>
-            <p className="mb-4 text-muted">
-              Suggested vendors come first, based only on your records: past trainings,
-              specializations, trainer profiles and quotations.
-            </p>
-            {d.vendors.length === 0 ? (
-              <EmptyState>
-                No vendor has a contact yet. Add one in the{" "}
-                <Link href="/vendors" className="text-blue-600 underline">
-                  Vendor Database
-                </Link>
-                .
-              </EmptyState>
-            ) : (
-              <VendorPicker
-                action={createEnquiry.bind(null, id)}
-                vendors={d.vendors}
-                show={{
-                  rates: can(user, "vendor_commercials", "view"),
-                  evaluations: can(user, "trainer_evaluation", "view"),
-                  feedback: can(user, "training_feedback", "view"),
-                }}
-              />
-            )}
-          </Card>
-        )}
+        <Card>
+          <CardTitle>Email to vendors</CardTitle>
+          <p className="mb-4 text-muted">
+            Check it, change what you like, then copy it into Outlook. Changes here are not kept.
+          </p>
+          <EmailEditor key={body} subject={enquirySubject(email)} body={body} />
+        </Card>
       </div>
     </>
   );

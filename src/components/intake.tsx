@@ -65,7 +65,7 @@ export function Intake({
           ))}
           <ActionForm
             action={createRequirement}
-            submit="Confirm and choose vendors"
+            submit="Save and write the email"
             pendingLabel="Saving…"
           >
             <input type="hidden" name="intake_source" value={method} />

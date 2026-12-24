@@ -1,22 +1,18 @@
 export const ACTIONS = ["view", "create", "edit", "export", "manage"] as const;
 export type Action = (typeof ACTIONS)[number];
 
-/** Permission areas. Vendor rates and attendance are sensitive data that sits inside other modules. */
+/** Permission areas. Attendance is personal data, so it has its own. */
 export const PERMISSION_AREAS = {
   dashboard: "Dashboard",
-  vendor_enquiry: "Vendor Enquiry AI",
-  vendors: "Vendor Database",
+  vendor_enquiry: "Vendor Enquiry",
   trainer_evaluation: "Trainer Evaluation",
   training_feedback: "Training Feedback",
   training_reports: "Training Reports",
-  master_data: "Master Data Management",
-  integrations: "Integrations",
-  documents: "Document Repository",
+  master_data: "Master Data",
+  integrations: "AI provider",
   administration: "Administration",
   settings: "Application settings",
-  vendor_commercials: "Vendor rates and costs",
   attendance: "Attendance records",
-  assistant: "AI Assistant",
 } as const;
 export type Area = keyof typeof PERMISSION_AREAS;
 
@@ -24,18 +20,14 @@ export type Area = keyof typeof PERMISSION_AREAS;
 export const CHECKED_ACTIONS: Record<Area, readonly Action[]> = {
   dashboard: ["view"],
   vendor_enquiry: ["view", "create", "edit"],
-  vendors: ["view", "create", "edit", "export", "manage"],
-  trainer_evaluation: ["view", "create", "edit", "export"],
-  training_feedback: ["view", "create", "edit", "export"],
-  training_reports: ["view", "create", "export"],
+  trainer_evaluation: ["view", "create"],
+  training_feedback: ["view", "create"],
+  training_reports: ["view", "export"],
   master_data: ["view", "export", "manage"],
   integrations: ["view", "manage"],
-  documents: ["view", "create", "edit", "export", "manage"],
   administration: ["view", "create", "edit", "export", "manage"],
   settings: [],
-  vendor_commercials: ["view", "create", "export"],
   attendance: ["view"],
-  assistant: ["view"],
 };
 export const PERMISSION_ROWS = (Object.keys(PERMISSION_AREAS) as Area[]).filter(
   (a) => CHECKED_ACTIONS[a].length > 0,
@@ -53,26 +45,13 @@ export const MODULES: ModuleDef[] = [
     area: "dashboard",
     name: "Dashboard",
     href: "/dashboard",
-    summary: "Training and vendor activity at a glance.",
-  },
-  {
-    area: "assistant",
-    name: "AI Assistant",
-    href: "/assistant",
-    summary: "Answers questions from the records you are allowed to see.",
+    summary: "The year's trainings at a glance.",
   },
   {
     area: "vendor_enquiry",
-    name: "Vendor Enquiry AI",
+    name: "Vendor Enquiry",
     href: "/vendor-enquiry",
-    summary:
-      "Turns a training requirement into vendor enquiry emails your team can review, copy and send.",
-  },
-  {
-    area: "vendors",
-    name: "Vendor Database",
-    href: "/vendors",
-    summary: "Vendors, contacts, trainer profiles, quotations and past engagements in one place.",
+    summary: "Turns a training requirement into an email to vendors.",
   },
   {
     area: "trainer_evaluation",
@@ -84,7 +63,7 @@ export const MODULES: ModuleDef[] = [
     area: "training_feedback",
     name: "Training Feedback",
     href: "/training-feedback",
-    summary: "Builds the training feedback report from a selected batch or from manual entry.",
+    summary: "The training feedback form, filled in from the ratings in CTaDel Metrics.",
   },
   {
     area: "training_reports",
@@ -94,21 +73,9 @@ export const MODULES: ModuleDef[] = [
   },
   {
     area: "master_data",
-    name: "Master Data Management",
+    name: "Master Data",
     href: "/master-data",
-    summary: "Uploads workbooks, previews every change and keeps earlier versions.",
-  },
-  {
-    area: "integrations",
-    name: "Integrations",
-    href: "/integrations",
-    summary: "Microsoft Forms, SharePoint, OneDrive and the AI provider.",
-  },
-  {
-    area: "documents",
-    name: "Document Repository",
-    href: "/documents",
-    summary: "Every generated and uploaded document, searchable by course, account and vendor.",
+    summary: "The two Excel workbooks behind the reports.",
   },
   {
     area: "administration",

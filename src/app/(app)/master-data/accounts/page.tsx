@@ -42,7 +42,7 @@ export default async function AccountsPage({ searchParams }: Props) {
       />
       <p className="mb-5">
         <Link href="/master-data" className="text-blue-600 hover:underline">
-          Back to Master Data Management
+          Back to Master Data
         </Link>
       </p>
       {pairs.length > 0 && (

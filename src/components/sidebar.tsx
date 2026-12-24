@@ -5,17 +5,13 @@ import {
   ClipboardCheck,
   Database,
   FileText,
-  FolderOpen,
   LayoutDashboard,
   LogOut,
   Mail,
   Menu,
   MessageSquareText,
-  Plug,
   Settings,
   ShieldCheck,
-  Sparkles,
-  Users,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -26,15 +22,11 @@ import { cn } from "@/lib/utils";
 
 const ICONS = {
   dashboard: LayoutDashboard,
-  assistant: Sparkles,
   vendor_enquiry: Mail,
-  vendors: Users,
   trainer_evaluation: ClipboardCheck,
   training_feedback: MessageSquareText,
   training_reports: ChartColumn,
   master_data: Database,
-  integrations: Plug,
-  documents: FolderOpen,
   administration: ShieldCheck,
   settings: Settings,
 };

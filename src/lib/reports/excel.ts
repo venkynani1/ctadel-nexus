@@ -248,10 +248,14 @@ function qualitySheet(facts: ReportFacts): Sheet {
   if (!r.checks.length && !facts.gone) rows.push([c("Nothing to check"), c(0, "number"), c(null)]);
   rows.push([], [c("Rows behind these findings", "section")]);
   const at = rows.length + 1;
-  const reasons = new Map(r.candidates.map((x) => [x.row.id, x.reason]));
+  const reasons = new Map(r.undated.map((x) => [x.row.id, x.reason]));
   const found = r.checks.flatMap((k) => k.rows.map((row) => ({ check: k.name, row })));
   const why = (check: string, row: ReportRow) =>
-    check === "Dates" ? (reasons.get(row.id) ?? null) : null;
+    check === "Dates"
+      ? (reasons.get(row.id) ?? null)
+      : check === "Duplicates"
+        ? `Already entered in ${row.repeats}`
+        : null;
   rows.push(
     heads([
       "Check",

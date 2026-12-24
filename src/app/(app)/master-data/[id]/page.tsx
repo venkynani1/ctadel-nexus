@@ -67,7 +67,7 @@ export default async function VersionPage({ params }: { params: Promise<{ id: st
       />
       <p className="mb-5">
         <Link href="/master-data" className="text-blue-600 hover:underline">
-          Back to Master Data Management
+          Back to Master Data
         </Link>
       </p>
       <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-5">

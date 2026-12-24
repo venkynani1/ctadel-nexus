@@ -1,34 +1,7 @@
 import "server-only";
 import { formDate } from "../dates";
+import { PARAMETERS, type EvaluationData } from "../evaluation";
 import { fileName, fillDocx, fill, repeat } from "./template";
-
-export const PARAMETERS = [
-  "Knowledge of Technology",
-  "Depth of knowledge",
-  "No. of Trainings conducted",
-  "Communication",
-  "Ability to Handle Queries",
-  "Attitude",
-  "Flexibility",
-  "Quality of courseware, if any",
-];
-
-export type EvaluationData = {
-  course: string;
-  vendor: string;
-  trainer: string;
-  evaluatedOn: string;
-  mode: "over_phone" | "in_person" | "questionnaire";
-  modeDetails: string | null;
-  evaluators: { name: string; email: string }[];
-  ratings: { rating: string | null; remarks: string | null }[];
-  overseas: boolean | null;
-  available: boolean | null;
-  trainerRemarks: string | null;
-  vendorRemarks: string | null;
-  decision: "approve" | "reject" | "hold" | null;
-  reason: string | null;
-};
 
 /** The original form marks a choice with a yellow highlight, so the generated one does too. */
 const mark = (chosen: boolean) => (chosen ? "yellow" : "none");

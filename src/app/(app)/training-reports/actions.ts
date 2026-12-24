@@ -3,48 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
-import { today } from "@/lib/dates";
 import { withUser } from "@/lib/db";
-import { databaseMessage } from "@/lib/form-error";
-import { DeckError } from "@/lib/reports/deck";
-import { COLUMN_KEYS, monthPeriod, yearPeriod } from "@/lib/reports/figures";
-import { FORMATS, makeReport, type Format } from "@/lib/reports/make";
+import { COLUMN_KEYS } from "@/lib/reports/figures";
 import type { FormState } from "@/lib/utils";
-
-const request = z.object({
-  format: z.enum(Object.keys(FORMATS) as [Format, ...Format[]]),
-  year: z.int().min(2000).max(2100),
-  month: z.int().min(1).max(12).nullable(),
-  choices: z.object({
-    add: z.array(z.uuid()).max(5000),
-    leaveOut: z.array(z.uuid()).max(5000),
-    note: z.string().trim().max(200, "Keep the note under 200 characters."),
-  }),
-});
-export type Made = { error: string } | { id: string; name: string };
-
-export async function generateReport(input: z.input<typeof request>): Promise<Made> {
-  const user = await requirePermission("training_reports", "create");
-  const parsed = request.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { format, year, month, choices } = parsed.data;
-  try {
-    const period = month ? monthPeriod(year, month) : yearPeriod(year);
-    const file = await withUser(user.id, (tx) =>
-      makeReport(tx, user.id, period, format, choices, today()),
-    );
-    revalidatePath("/training-reports");
-    return file;
-  } catch (cause) {
-    if (cause instanceof DeckError) return { error: cause.message };
-    try {
-      return { error: databaseMessage(cause) };
-    } catch {
-      console.error("report failed", cause);
-      return { error: "The report failed its own checks, so no file was saved. Try again." };
-    }
-  }
-}
 
 export async function saveSource(_: FormState, data: FormData): Promise<FormState> {
   const user = await requirePermission("master_data", "manage");

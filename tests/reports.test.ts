@@ -2,19 +2,21 @@ import { strFromU8, unzipSync } from "fflate";
 import { afterAll, describe, expect, it } from "vitest";
 import { similarAccounts } from "@/lib/accounts";
 import { trainingFigures } from "@/lib/dashboard";
-import { DeckError, readLogo, reportDeck } from "@/lib/reports/deck";
+import { DocumentError } from "@/lib/documents/error";
+import { readLogo, reportDeck } from "@/lib/reports/deck";
 import { reportExcel, type ReportFacts } from "@/lib/reports/excel";
 import {
   buildReport,
   courseGroups,
   monthPeriod,
   reconcile,
-  relevantRows,
+  readPeriod,
   yearPeriod,
   type Period,
   type ReportRow,
 } from "@/lib/reports/figures";
 import { makeReport } from "@/lib/reports/make";
+import { markRepeats, pairKey, unclearPairs } from "@/lib/reports/repeats";
 import { monthlyComparison, reportRows, reportSource } from "@/lib/reports/source";
 import { parseRequirementWorkbook } from "@/lib/requirement-workbook";
 import { applyImport, parseWorkbook, planImport } from "@/lib/workbook-import";
@@ -52,8 +54,8 @@ const training = (over: Partial<ReportRow>): ReportRow => ({
   ...over,
 });
 const october = monthPeriod(2026, 10);
-const report = (rows: ReportRow[], period: Period = october, choices = {}) =>
-  buildReport(rows, period, { add: [], leaveOut: [], note: "", ...choices }, TODAY);
+const report = (rows: ReportRow[], period: Period = october) =>
+  buildReport(markRepeats(rows), period, TODAY);
 
 describe("which trainings a report counts", () => {
   it("counts a training in the month it began, and names those still running", () => {
@@ -81,7 +83,7 @@ describe("which trainings a report counts", () => {
     expect(report([row], monthPeriod(2026, 11)).counted).toHaveLength(0);
   });
 
-  it("never counts a training without usable dates unless a person ticks it", () => {
+  it("never counts a training without usable dates, and names it", () => {
     const rows = [
       training({ dateQuality: "month_only", start: null, end: null, startText: "Oct" }),
       training({ dateQuality: "suspect", start: "2026-10-01", end: "2004-10-02" }),
@@ -89,12 +91,8 @@ describe("which trainings a report counts", () => {
     ];
     const r = report(rows);
     expect(r.totals.total).toBe(0);
-    expect(r.candidates).toHaveLength(3);
+    expect(r.undated).toHaveLength(3);
     expect(r.checks[0].name).toBe("Dates");
-    const ticked = report(rows, october, { add: [rows[2].id] });
-    expect(ticked.totals).toMatchObject({ total: 1, wip: 1 });
-    // A made-up or unrelated ID changes nothing.
-    expect(report(rows, october, { add: ["nonsense"] }).totals.total).toBe(0);
   });
 
   it("lists a status without a report column instead of counting it", () => {
@@ -104,20 +102,52 @@ describe("which trainings a report counts", () => {
     expect(r.checks.some((c) => c.message.includes("Closed"))).toBe(true);
   });
 
-  it("points out repeated rows and leaves one out only by choice", () => {
-    const a = training({ title: "Prompt Design", sheet: "2026" });
-    const b = training({ title: "Prompt Design", sheet: "Demand Based" });
-    const other = training({ title: "Unrelated" });
-    expect(report([a, b, other]).totals.total).toBe(3);
-    expect(report([a, b, other]).duplicates).toHaveLength(1);
-    const r = report([a, b, other], october, { leaveOut: [b.id, other.id] });
-    // Only the second of a listed pair can go.
-    expect(r.counted.map((x) => x.id)).toEqual([a.id, other.id]);
+  it("counts a training entered on two sheets once, and says where the other row is", () => {
+    const same = { title: "Prompt Design", trainer: "Asha Rao" };
+    const a = training({ ...same, sheet: "2026", row: 16 });
+    const b = training({ ...same, sheet: "Demand Based", trainer: "Asha" });
+    const r = report([a, b, training({ title: "Unrelated" })]);
+    expect(r.totals.total).toBe(2);
+    expect(r.repeated).toMatchObject([{ id: b.id, repeats: "sheet 2026, row 16" }]);
+    expect(r.received.counted.total).toBe(2);
+    // A cancelled row gives way to the one that took place.
+    const off = { ...a, column: "cancelled" as const };
+    expect(report([off, b]).counted.map((x) => x.id)).toEqual([b.id]);
   });
 
-  it("gives the same figures from the rows sent to the browser", () => {
-    const rows = [training({}), training({ start: "2026-01-01", end: "2026-01-02" })];
-    expect(report(relevantRows(rows, october)).totals).toEqual(report(rows).totals);
+  it("keeps trainings apart that only look alike", () => {
+    const pair = (one: Partial<ReportRow>, two: Partial<ReportRow>) =>
+      report([training({ title: "Kiro", ...one }), training({ title: "Kiro", ...two })]).totals
+        .total;
+    expect(pair({ trainer: "Asha" }, { trainer: "Ben", sheet: "Demand Based" })).toBe(2);
+    expect(pair({ trainer: "Asha" }, { trainer: null, sheet: "Demand Based" })).toBe(2);
+    expect(pair({ account: "Acme" }, { account: "Zen" })).toBe(2);
+    expect(pair({ title: "Kiro Batch 1" }, { title: "Kiro Batch 2" })).toBe(2);
+    expect(pair({}, { end: "2026-10-09" })).toBe(2);
+    expect(pair({}, {})).toBe(1);
+  });
+
+  it("asks only about pairs that could be one training, and follows the answer", () => {
+    const a = training({ title: "GenAI for Leaders", trainer: "Asha Rao" });
+    const rows = [
+      a,
+      training({ title: "Leaders AI awareness", trainer: "Asha", sheet: "Demand Based" }),
+      training({ title: "GenAI for Leaders", trainer: "Ben", sheet: "Demand Based" }),
+      training({ title: "GenAI for Leaders", start: "2026-10-20", end: "2026-10-21" }),
+    ];
+    const open = unclearPairs(markRepeats(rows));
+    expect(open.map(([x, y]) => [x.id, y.id])).toEqual([[rows[0].id, rows[1].id]]);
+    const key = pairKey(...open[0]);
+    expect(pairKey(open[0][1], open[0][0])).toBe(key);
+    expect(pairKey({ ...a, title: "Other" }, open[0][1])).not.toBe(key);
+    const marked = markRepeats(rows, (x, y) => pairKey(x, y) === key);
+    expect(marked.filter((r) => r.repeats).map((r) => r.id)).toEqual([rows[1].id]);
+  });
+
+  it("reads the period, and falls back to the current month", () => {
+    expect(readPeriod({ month: "10", year: "2026" }, TODAY)).toEqual(october);
+    expect(readPeriod({ month: "all", year: "2026" }, TODAY)).toEqual(yearPeriod(2026));
+    expect(readPeriod({ year: "x" }, TODAY)).toEqual(monthPeriod(2026, 12));
   });
 
   it("finds totals that do not agree", () => {
@@ -148,7 +178,7 @@ const facts = (rows: ReportRow[], period = october): ReportFacts => ({
   },
   gone: 0,
   ...(period.type === "annual" && {
-    months: monthlyComparison(rows, period.year, new Map()),
+    months: monthlyComparison(rows, period.year),
     participation: [],
   }),
 });
@@ -169,10 +199,9 @@ describe("PowerPoint report", () => {
       training({ category: "Demand Based", subCategory: "Tech", account: null }),
       training({ category: "Mavericks", status: "On Going", column: "ongoing" }),
     ];
-    const deck = slides(await reportDeck(facts(rows), new Map(), "** A note"));
+    const deck = slides(await reportDeck(facts(rows), new Map()));
     expect(deck).toHaveLength(4);
     expect(words(deck[0])).toContain("October 2026");
-    expect(words(deck[1])).toContain("** A note");
     expect(words(deck[2])).toContain("A &amp; B &lt;Basics&gt;");
     expect(words(deck[3])).toContain("TECHNOLOGY PROGRAMMES");
     for (const s of deck) expect(s).toContain("Hexaware  ·  Hexavarsity");
@@ -186,7 +215,7 @@ describe("PowerPoint report", () => {
       ),
       ...Array.from({ length: 15 }, () => training({ account: "Busy" })),
     ];
-    const deck = slides(await reportDeck(facts(rows), new Map(), ""));
+    const deck = slides(await reportDeck(facts(rows), new Map()));
     expect(deck.length).toBeGreaterThan(6);
     const all = words(deck.join(""));
     for (const r of rows) expect(all).toContain(r.title);
@@ -194,16 +223,16 @@ describe("PowerPoint report", () => {
 
   it("refuses a name that cannot fit instead of spilling over", async () => {
     const rows = [training({ title: "word ".repeat(80) })];
-    await expect(reportDeck(facts(rows), new Map(), "")).rejects.toThrow(DeckError);
+    await expect(reportDeck(facts(rows), new Map())).rejects.toThrow(DocumentError);
   });
 
   it("makes an annual deck with an editable chart, and an empty month without failing", async () => {
-    const file = await reportDeck(facts([training({})], yearPeriod(2026)), new Map(), "");
+    const file = await reportDeck(facts([training({})], yearPeriod(2026)), new Map());
     const files = open(file);
     expect(files["ppt/charts/chart1.xml"]).toBeDefined();
     expect(files["ppt/embeddings/chart1.xlsx"]).toBeDefined();
     expect(words(slides(file).join(""))).toContain("Trainings Each Month");
-    expect(slides(await reportDeck(facts([]), new Map(), ""))).toHaveLength(4);
+    expect(slides(await reportDeck(facts([]), new Map()))).toHaveLength(4);
   });
 
   it("reads a logo's type and size from the picture itself", () => {
@@ -302,24 +331,13 @@ describe("reports from the database", () => {
         wip: 0,
         cancelled: 1,
       });
-      expect(r.candidates.map((c) => c.row.title)).toEqual(["Kafka zz"]);
-      expect(r.duplicates).toHaveLength(1);
-
-      const choices = {
-        add: [r.candidates[0].row.id],
-        leaveOut: [r.duplicates[0].second.id],
-        note: "",
-      };
-      const excel = await makeReport(tx, admin, october, "excel", choices, TODAY);
-      const slidesFile = await makeReport(tx, admin, october, "powerpoint", choices, TODAY);
+      expect(r.undated.map((c) => c.row.title)).toEqual(["Kafka zz"]);
+      const excel = await makeReport(tx, october, "excel", TODAY);
+      const slidesFile = await makeReport(tx, october, "powerpoint", TODAY);
       expect(excel.name).toBe("CTaDel_External_Trainings_Oct26.xlsx");
       expect(slidesFile.name).toBe("CTaDel_External_Trainings_Oct26.pptx");
-      const runs = await tx`
-        select distinct r.id, s.totals from documents d join report_runs r on r.id = d.report_run_id
-        join report_snapshots s on s.report_run_id = r.id
-        where d.id in (${excel.id}, ${slidesFile.id})`;
-      expect(runs).toHaveLength(1);
-      expect(runs[0].totals).toMatchObject({ total: 6, completed: 2, wip: 1 });
+      expect(words(slides(slidesFile.data)[1])).toContain("Overall Trainings — Oct 2026 | 6 ");
+      expect(await tx`select 1 from documents where kind like 'monthly_%'`).toHaveLength(0);
       expect((await trainingFigures(tx, 2026, TODAY)).months[9].value).toBe(6);
     }));
 

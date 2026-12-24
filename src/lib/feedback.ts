@@ -1,18 +1,5 @@
 import { z } from "zod";
 
-/** Report fields that must be there, or be knowingly left blank. */
-export const REQUIRED = {
-  trainer_name: "Trainer name",
-  start_date: "Start date",
-  end_date: "End date",
-  participants: "Number of participants",
-  score_admin: "Training Administration score",
-  score_material: "Training Design and Methodology score",
-  score_trainer: "Trainer Delivery score",
-  score_overall: "Overall rating",
-} as const;
-export type RequiredField = keyof typeof REQUIRED;
-
 export type FeedbackFields = {
   course_title: string;
   trainer_name: string | null;
@@ -25,8 +12,14 @@ export type FeedbackFields = {
   score_overall: number | null;
 };
 
-export const missingFields = (f: FeedbackFields) =>
-  (Object.keys(REQUIRED) as RequiredField[]).filter((k) => f[k] === null || f[k] === "");
+/** The average of the three scores, or null while one is missing. */
+export function averageScore(
+  f: Pick<FeedbackFields, "score_admin" | "score_material" | "score_trainer">,
+) {
+  const scores = [f.score_admin, f.score_material, f.score_trainer];
+  if (!scores.every((s) => s !== null)) return null;
+  return Math.round((scores.reduce((a, b) => a + b, 0) / 3) * 10) / 10;
+}
 
 export const splitComments = (text: string) =>
   text
@@ -78,3 +71,33 @@ export const manualForm = reportForm
   .refine((v) => !v.start_date || !v.end_date || v.end_date >= v.start_date, {
     message: "The end date is before the start date.",
   });
+
+const AREAS = [
+  ["score_trainer", "the trainer's delivery"],
+  ["score_material", "the training design and methodology"],
+  ["score_admin", "the training administration"],
+] as const;
+const outOf5 = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+
+/** Comment lines that only say what the ratings say. Nobody's words are made up. */
+export function commentsFromRatings(f: FeedbackFields): string[] {
+  const areas = AREAS.flatMap(([key, name]) => {
+    const value = f[key];
+    return value === null ? [] : [{ name, value }];
+  }).sort((a, b) => b.value - a.value);
+  const best = areas[0];
+  const lowest = areas.at(-1);
+  const lines: string[] = [];
+  if (f.score_overall !== null)
+    lines.push(`Participants rated the training ${outOf5(f.score_overall)} out of 5 overall.`);
+  if (areas.length === 3 && best.value === lowest!.value)
+    lines.push(
+      `The trainer's delivery, the training design and the administration were each rated ${outOf5(best.value)} out of 5.`,
+    );
+  else
+    for (const { name, value } of areas)
+      lines.push(`Participants rated ${name} ${outOf5(value)} out of 5.`);
+  if (lowest && lowest.value < 4)
+    lines.push(`Area to improve: ${lowest.name}, which has the lowest rating.`);
+  return lines;
+}

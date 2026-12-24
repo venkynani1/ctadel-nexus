@@ -20,9 +20,7 @@ export default async function AttendancePage({ searchParams }: Props) {
   );
   return (
     <>
-      {can(user, "master_data", "view") && (
-        <BackLink href="/master-data">Master Data Management</BackLink>
-      )}
+      {can(user, "master_data", "view") && <BackLink href="/master-data">Master Data</BackLink>}
       <PageHeader
         title="Attendance"
         description="Session attendance from the active CTaDel Metrics workbook."
