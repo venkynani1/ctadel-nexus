@@ -1,0 +1,25 @@
+# Server interface
+
+There is no public API. `GET /api/health` reports whether the database answers and needs no sign-in.
+Everything else runs through server-rendered pages and these server actions:
+
+| Action | Permission |
+| --- | --- |
+| `signIn` | None; limited to 8 tries per person and 50 per address in 15 minutes |
+| `signOut` | None |
+| `changePassword`, `updateName` | Signed in, own account only |
+| `createUser` | `administration.create` |
+| `updateUser`, `resetPassword` | `administration.edit` |
+| `saveOverrides`, `saveRole` | `administration.manage`, and the database also requires Super Admin |
+
+## Security model
+
+1. `src/proxy.ts` refreshes the session and sets the content security policy. It is not the boundary.
+2. Each page and action checks the user and the permission on the server, and validates its input.
+3. `withUser` runs queries as the restricted role `nexus_app` with the user's ID. Row-level security
+   applies the same permissions again, so a missed check in the app still returns nothing.
+
+`withSystem` skips step 3. Use it only where no user exists yet, such as sign-in limits.
+
+The `nexus` schema is not exposed by Supabase's Data API, session cookies cannot be read by scripts, and
+no key reaches the browser. `integration_credentials` is unreadable by the app role by design.
