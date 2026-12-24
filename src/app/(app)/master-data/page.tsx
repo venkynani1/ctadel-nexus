@@ -82,7 +82,7 @@ export default async function MasterDataPage() {
           {versions.length === 0 ? (
             <EmptyState>No workbook has been uploaded yet.</EmptyState>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-2xl text-left">
                 <thead>
                   <tr>
