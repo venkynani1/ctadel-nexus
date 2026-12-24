@@ -4,50 +4,27 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
-import { withUser, type Tx } from "@/lib/db";
-import { sha256, storeFile } from "@/lib/documents/store";
+import { withUser } from "@/lib/db";
 import { databaseMessage } from "@/lib/form-error";
+import { lockWorkbook, openPreview, readWorkbook, refuse } from "@/lib/import-preview";
+import { sendCopiesLater } from "@/lib/microsoft/copies";
 import { FileError } from "@/lib/source-file";
 import { FILE_TOO_LARGE, MAX_FILE_BYTES, type FormState } from "@/lib/utils";
 import { WORKBOOK_NAMES, type WorkbookKind } from "@/lib/workbook";
-import { applyImport, parseWorkbook, planImport, savePreview } from "@/lib/workbook-import";
+import { applyImport, parseWorkbook, planImport } from "@/lib/workbook-import";
 
 const uuid = z.uuid();
-const refuse = (message: string) => Object.assign(new Error(message), { code: "P0001" });
-
-/** One import at a time. Both workbooks share accounts and categories, so they share the lock. */
-async function lockWorkbook(tx: Tx, kind: WorkbookKind) {
-  await tx`select pg_advisory_xact_lock(hashtext('nexus.workbook_import'))`;
-  const [workbook] = await tx`select id from master_workbooks where kind = ${kind}`;
-  return workbook.id as string;
-}
-
-/** Stores the original file as a new version and compares it. Training records are not touched. */
-async function preview(userId: string, kind: WorkbookKind, name: string, data: Buffer) {
-  const parsed = await parseWorkbook(data);
-  if (parsed.kind !== kind)
-    throw new FileError(
-      `This is the ${WORKBOOK_NAMES[parsed.kind]} workbook. Upload it in the ${WORKBOOK_NAMES[parsed.kind]} box.`,
-    );
-  return withUser(userId, async (tx) => {
-    const workbook = await lockWorkbook(tx, kind);
-    const hash = sha256(data);
-    const [active] = await tx`
-      select 1 from workbook_versions where workbook_id = ${workbook} and is_active and sha256 = ${hash}`;
-    if (active) throw refuse("This is the same file as the active version. Nothing to import");
-    await tx`update import_runs set status = 'rolled_back', finished_at = now()
-             where status = 'preview' and version_id in
-               (select id from workbook_versions where workbook_id = ${workbook} and status = 'preview')`;
-    await tx`update workbook_versions set status = 'rejected'
-             where workbook_id = ${workbook} and status = 'preview'`;
-    const path = await storeFile(tx, "master_workbook", name, data);
-    const [version] = await tx`
-      insert into workbook_versions (workbook_id, version_no, file_name, storage_path, sha256, size_bytes, status, uploaded_by)
-      select ${workbook}, coalesce(max(version_no), 0) + 1, ${name}, ${path}, ${hash}, ${data.length}, 'preview', ${userId}
-      from workbook_versions where workbook_id = ${workbook} returning id`;
-    await savePreview(tx, version.id, await planImport(tx, workbook, parsed));
-    return version.id as string;
-  });
+async function preview(
+  userId: string,
+  kind: WorkbookKind,
+  name: string,
+  data: Buffer,
+  origin: "upload" | "sharepoint" | "onedrive" = "upload",
+) {
+  const parsed = await readWorkbook(kind, data);
+  return withUser(userId, (tx) =>
+    openPreview(tx, { kind, name, data, parsed }, { userId, origin }),
+  );
 }
 
 export async function uploadWorkbook(
@@ -129,6 +106,7 @@ export async function confirmImport(versionId: string): Promise<FormState> {
     );
     return { error: message };
   }
+  sendCopiesLater();
   revalidatePath("/", "layout");
   return { success: "Import finished." };
 }

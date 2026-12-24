@@ -68,7 +68,11 @@ test("a user's whole life: created, restricted, given access, deactivated", asyn
   for (const path of [
     "/administration",
     "/administration/audit",
-    "/m/integrations",
+    "/integrations",
+    "/integrations/microsoft",
+    "/integrations/sharepoint/files",
+    "/integrations/storage",
+    "/training-feedback/forms/link",
     "/vendor-enquiry",
     "/vendors/new",
     "/vendors/import",
@@ -87,8 +91,9 @@ test("a user's whole life: created, restricted, given access, deactivated", asyn
   await admin.getByRole("button", { name: "Save permissions" }).click();
   await expect(admin.getByText("Permissions saved.")).toBeVisible();
   await expect(admin.getByLabel("Integrations: view")).toHaveValue("allow");
-  await viewer.goto("/m/integrations");
+  await viewer.goto("/integrations");
   await expect(viewer.getByRole("heading", { name: "Integrations" })).toBeVisible();
+  await expect(viewer.getByRole("link", { name: /^Set up/ })).toHaveCount(0);
 
   await admin.getByLabel("Status").selectOption("false");
   await admin.getByRole("button", { name: "Save user" }).click();

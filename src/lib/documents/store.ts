@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import type { Tx } from "../db";
+import { sendCopiesLater } from "../microsoft/copies";
 
 export const CONTENT_TYPES = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -49,6 +50,7 @@ export async function storeDocument(
     size_bytes: file.data.length,
     sha256: sha256(file.data),
   })} returning id`;
+  sendCopiesLater();
   return saved.id as string;
 }
 

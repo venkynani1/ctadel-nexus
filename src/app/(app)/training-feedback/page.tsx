@@ -32,6 +32,9 @@ export default async function FeedbackPage({ searchParams }: Props) {
       />
       <div className="mb-5 flex flex-wrap gap-2">
         <SearchBox q={q} label="Search reports" placeholder="Search by course or trainer" />
+        <Link href="/training-feedback/forms" className={buttonVariants({ variant: "outline" })}>
+          Forms responses
+        </Link>
         {can(user, "training_feedback", "create") && (
           <>
             <Link href="/training-feedback/new" className={buttonVariants({ variant: "outline" })}>

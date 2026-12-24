@@ -29,6 +29,8 @@ new, changed or missing. Nothing is saved until you confirm.
   from that batch. The workbook has no comments, so you can add them or leave that box empty.
 - **Type a report in:** for trainings that are not in the workbook. Paste comments from Microsoft Forms, and use Tidy with
   AI if you like. Compare the result with the originals. A blank overall rating becomes the average of the three scores.
+- **Forms responses:** link responses from Microsoft Forms to a batch and make the report from their averages. See
+  [Connecting Microsoft](microsoft-setup.md).
 
 Missing details are named, and you must confirm before a report is made without them. The form is one page, so
 very long comments are refused, not cut. The form's fonts cannot show emojis.

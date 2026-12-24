@@ -27,7 +27,13 @@ The vendor and document tests use a stand-in AI server, so they need no key and 
     node tests/e2e/fake-ai.mjs
     ANTHROPIC_BASE_URL=http://localhost:9100 npm start
 
-Never set `ANTHROPIC_BASE_URL` on the live app. Sign-in is limited to 8 tries in 15 minutes, so repeated
+The integration tests use a stand-in Microsoft in the same way:
+
+    node tests/e2e/fake-microsoft.mjs
+    MICROSOFT_LOGIN_URL=http://localhost:9200 MICROSOFT_GRAPH_URL=http://localhost:9200/v1.0 \
+      CRON_SECRET=test-cron-secret npm start
+
+Never set `ANTHROPIC_BASE_URL` or the two `MICROSOFT_` addresses on the live app. Sign-in is limited to 8 tries in 15 minutes, so repeated
 runs need `delete from nexus.rate_limits` on the test database.
 
 ## Changing the Word masters

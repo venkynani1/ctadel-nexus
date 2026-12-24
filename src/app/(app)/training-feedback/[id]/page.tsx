@@ -39,7 +39,7 @@ export default async function FeedbackReportPage({ params }: { params: Promise<{
   const again =
     r.entry_mode === "manual"
       ? `/training-feedback/new?from=${id}`
-      : `/training-feedback/smart/${r.batch_id}`;
+      : `/training-feedback/${r.entry_mode === "forms" ? "forms" : "smart"}/${r.batch_id}`;
   return (
     <>
       <PageHeader

@@ -1,10 +1,13 @@
 # Server interface
 
-There is no public API. `GET /api/health` reports whether the database answers and needs no sign-in.
+There is no public API. `GET /api/sync` runs the daily synchronization and needs `CRON_SECRET` as a bearer token.
+`GET /api/health` reports whether the database answers and needs no sign-in.
 `GET /vendors/export` downloads the vendor workbook (`vendors.export`), or the empty import template with
 `?template` (`vendors.manage`). `GET /documents/{id}` downloads a generated document (view permission on
 its module, plus `export` on that module or on `documents`). `GET /master-data/{id}/file` downloads an original workbook
 (`master_data.export` or `manage`). `GET /master-data/accounts/{id}/logo` shows an account logo (`master_data.view`).
+`GET /integrations/{sharepoint,onedrive}/download` downloads a file from Microsoft, and
+`GET /integrations/microsoft/callback` finishes a sign-in started by the same person (both `integrations.manage`).
 Everything else runs through server-rendered pages and these server actions:
 
 | Action | Permission |
@@ -30,6 +33,9 @@ Everything else runs through server-rendered pages and these server actions:
 | `saveSource`, `saveStatuses` (report settings) | `master_data.manage` |
 | `showAs`, `separate`, `saveLogo`, `removeLogo` (accounts) | `master_data.manage` |
 | `saveAi`, `testAi`, `disconnectAi` | `integrations.manage` |
+| Everything in `integrations/actions.ts` | `integrations.manage`; `compareNow` also needs `master_data.manage` |
+| `linkResponses`, `setLeftOut`, `unlinkResponses` | `training_feedback.edit` |
+| `createFromForms` | `training_feedback.create` and `edit` |
 
 ## Security model
 
@@ -38,8 +44,10 @@ Everything else runs through server-rendered pages and these server actions:
 3. `withUser` runs queries as the restricted role `nexus_app` with the user's ID. Row-level security
    applies the same permissions again, so a missed check in the app still returns nothing.
 
-`withSystem` skips step 3. Use it only where no user exists yet, such as sign-in limits.
+`withSystem` skips step 3. Use it only where no user exists, such as sign-in limits and synchronization, or for
+saved credentials after a permission check.
 
 The `nexus` schema is not exposed by Supabase's Data API, session cookies cannot be read by scripts, and
 no key reaches the browser. `integration_credentials` is unreadable by the app role by design. The AI key in it is
 encrypted with `CREDENTIALS_KEY`, and only its last four characters are ever shown.
+The Microsoft client secret and sign-ins are encrypted the same way. Sign-ins use PKCE and a one-time state.

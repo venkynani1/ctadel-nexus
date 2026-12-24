@@ -75,8 +75,7 @@ export const MODULES: ModuleDef[] = [
   {
     area: "integrations",
     name: "Integrations",
-    href: "/m/integrations",
-    phase: 5,
+    href: "/integrations",
     summary: "Microsoft Forms, SharePoint, OneDrive and the AI provider.",
   },
   {

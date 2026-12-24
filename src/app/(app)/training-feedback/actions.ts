@@ -18,6 +18,7 @@ import {
   type FeedbackFields,
 } from "@/lib/feedback";
 import { databaseMessage } from "@/lib/form-error";
+import { formsFacts } from "@/lib/forms-report";
 import type { FormState } from "@/lib/utils";
 
 /** The person confirms the exact list they saw. A gap that appeared since then asks again. */
@@ -32,7 +33,7 @@ async function save(
   userId: string,
   fields: FeedbackFields,
   report: { comments: string[]; prepared_by: string },
-  source: { mode: "manual" | "smart"; batchId: string | null; accountId: string | null },
+  source: { mode: "manual" | "smart" | "forms"; batchId: string | null; accountId: string | null },
 ) {
   const preparedOn = today();
   // Make the files first: a report that does not fit the form must not leave a record behind.
@@ -134,6 +135,47 @@ export async function createSmart(
           accountId: account_id,
         }),
       };
+    });
+  } catch (cause) {
+    return { error: messageFor(cause) };
+  }
+  if ("error" in result) return result;
+  redirect(`/training-feedback/${result.id}`);
+}
+
+/** The scores are worked out again from the saved responses. Only comments and a name are typed. */
+export async function createFromForms(
+  batchId: string,
+  _: FormState,
+  data: FormData,
+): Promise<FormState> {
+  await requirePermission("training_feedback", "edit");
+  const user = await requirePermission("training_feedback", "create");
+  const batch = z.uuid().parse(batchId);
+  const parsed = reportForm.safeParse(Object.fromEntries(data));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  let result: { id: string } | { error: string };
+  try {
+    result = await withUser(user.id, async (tx) => {
+      const facts = await formsFacts(tx, batch);
+      if (!facts?.counted.length) return { error: "No response is counted for this training." };
+      if (facts.version !== data.get("version"))
+        return {
+          error: "The responses changed while this page was open. Reload it and check them.",
+        };
+      const { fields, counted } = facts;
+      if (
+        unconfirmed(fields, data).length ||
+        (missingFields(fields).length && data.get("allow_missing") !== "on")
+      )
+        return { error: gaps(missingFields(fields)) };
+      const id = await save(tx, user.id, fields, parsed.data, {
+        mode: "forms",
+        batchId: batch,
+        accountId: facts.accountId,
+      });
+      await tx`update feedback_responses set feedback_id = ${id} where id = any(${counted.map((r) => r.id)})`;
+      return { id };
     });
   } catch (cause) {
     return { error: messageFor(cause) };

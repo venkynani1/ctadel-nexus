@@ -39,7 +39,7 @@ export default async function DashboardPage({ searchParams }: Props) {
   );
   const year = Number.isInteger(asked) && asked >= 2000 && asked <= 2100 ? asked : thisYear;
 
-  const { training, vendors, enquiries, feedback, reports, activity } = await withUser(
+  const { training, vendors, enquiries, feedback, reports, activity, alerts } = await withUser(
     user.id,
     async (tx) => ({
       training: await trainingFigures(tx, year, today()),
@@ -48,6 +48,9 @@ export default async function DashboardPage({ searchParams }: Props) {
       feedback: can(user, "training_feedback", "view") ? await feedbackFigures(tx, year) : null,
       reports: can(user, "training_reports", "view") ? await monthlyReports(tx) : null,
       activity: can(user, "administration", "view") ? await readAudit(tx, { limit: 6 }) : null,
+      alerts: can(user, "integrations", "view")
+        ? await tx`select name from integrations where last_error is not null order by name`
+        : [],
     }),
   );
 
@@ -100,6 +103,15 @@ export default async function DashboardPage({ searchParams }: Props) {
           </div>
         ))}
       </dl>
+
+      {alerts.length > 0 && (
+        <p className="mb-5 rounded-lg bg-bad-tint px-4 py-3 text-bad">
+          {alerts.map((a) => a.name).join(", ")} {alerts.length === 1 ? "needs" : "need"} attention.{" "}
+          <Link href="/integrations" className="font-bold underline">
+            Open Integrations
+          </Link>
+        </p>
+      )}
 
       {training.undated > 0 && (
         <p className="mb-5 rounded-lg bg-warn-tint px-4 py-3 text-warn">

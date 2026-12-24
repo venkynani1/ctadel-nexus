@@ -33,11 +33,15 @@ Remove the live values from `.env.local` afterwards.
 ## 3. Vercel
 
 1. Import the GitHub repository. The framework is detected; `vercel.json` places functions in Mumbai.
-2. Add the six variables from `.env.example` for **Production**, with `APP_URL` set to the live `https://` address.
-   Mark `DATABASE_URL`, `SUPABASE_SECRET_KEY` and `CREDENTIALS_KEY` as sensitive.
+2. Add the seven variables from `.env.example` for **Production**, with `APP_URL` set to the live `https://` address.
+   Mark `DATABASE_URL`, `SUPABASE_SECRET_KEY`, `CREDENTIALS_KEY` and `CRON_SECRET` as sensitive.
 3. Do not give Preview deployments the live values. Use a separate project or leave them unset.
 4. Deploy, open `/api/health` (it should say `ok`), then sign in.
 5. Connect an AI provider under Administration > AI provider. See [Administration](administration.md).
+6. Connect SharePoint, OneDrive and Forms. See [Connecting Microsoft](microsoft-setup.md).
+
+`vercel.json` calls `/api/sync` once a day at 01:30 UTC, which Vercel's free plan runs some time in that hour. It does
+nothing until a Super Admin turns on the daily run.
 
 ## Updates
 
