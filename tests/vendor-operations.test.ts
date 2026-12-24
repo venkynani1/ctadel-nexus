@@ -5,7 +5,7 @@ import { strToU8, zipSync } from "fflate";
 import { providerAddress } from "@/lib/ai/address";
 import { askForObject, readObject } from "@/lib/ai/client";
 import { extractRequirement } from "@/lib/ai/extract-requirement";
-import { decrypt, encrypt } from "@/lib/crypto";
+import { canEncrypt, decrypt, encrypt } from "@/lib/crypto";
 import { enquiryBody, type EmailRequirement } from "@/lib/enquiry-email";
 import { isSimilar, keywords } from "@/lib/matching";
 import { BLANK, requirementForm, toValues, type Extracted } from "@/lib/requirement";
@@ -303,6 +303,19 @@ describe("access", () => {
 });
 
 describe("AI connection", () => {
+  it("takes a long random text as the encryption key, and refuses a short one", () => {
+    const before = process.env.CREDENTIALS_KEY;
+    try {
+      process.env.CREDENTIALS_KEY = "q8!vR2-mZ7_tK4xW9pL3sN6bH1cJ5dF0gY-aE2uTqMe";
+      expect(decrypt(encrypt("sk-secret", "ai"), "ai")).toBe("sk-secret");
+      process.env.CREDENTIALS_KEY = "too-short";
+      expect(canEncrypt()).toBe(false);
+      expect(() => encrypt("sk-secret", "ai")).toThrow(/40 random characters/);
+    } finally {
+      process.env.CREDENTIALS_KEY = before;
+    }
+  });
+
   it("encrypts keys and refuses a changed or moved value", () => {
     vi.stubEnv("CREDENTIALS_KEY", Buffer.alloc(32, 7).toString("base64"));
     const stored = encrypt("sk-secret", "ai");

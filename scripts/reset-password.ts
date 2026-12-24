@@ -1,8 +1,7 @@
 // For when no Super Admin can sign in. Usage: npm run reset-password -- email@example.com
-import postgres from "postgres";
-import { databaseUrl } from "../src/lib/database-url";
 import { temporaryPassword } from "../src/lib/password";
 import { hashPassword } from "../src/lib/password-hash";
+import { connect } from "./setup";
 
 const email = process.argv[2]?.toLowerCase();
 const { DATABASE_URL } = process.env;
@@ -11,7 +10,7 @@ if (!email || !DATABASE_URL) {
   process.exit(1);
 }
 
-const sql = postgres(databaseUrl(DATABASE_URL), { max: 1, prepare: false });
+const sql = connect(DATABASE_URL);
 try {
   const password = temporaryPassword();
   const hash = await hashPassword(password);

@@ -1,9 +1,7 @@
 // Creates the first Super Admin. Usage: npm run create-admin -- "Full Name" email@example.com
-import postgres from "postgres";
 import { z } from "zod";
-import { databaseUrl } from "../src/lib/database-url";
 import { temporaryPassword } from "../src/lib/password";
-import { hashPassword } from "../src/lib/password-hash";
+import { addSuperAdmin, connect, hasSuperAdmin } from "./setup";
 
 const [, , fullName, rawEmail] = process.argv;
 const email = z.email().safeParse(rawEmail?.toLowerCase());
@@ -17,18 +15,12 @@ if (!DATABASE_URL) {
   process.exit(1);
 }
 
-const sql = postgres(databaseUrl(DATABASE_URL), { max: 1, prepare: false });
+const sql = connect(DATABASE_URL);
 try {
-  const [existing] = await sql`
-    select 1 from nexus.profiles where role_key = 'super_admin' and is_active`;
-  if (existing) throw new Error("A Super Admin already exists. Add more users in the app.");
+  if (await hasSuperAdmin(sql))
+    throw new Error("A Super Admin already exists. Add more users in the app.");
   const password = temporaryPassword();
-  const hash = await hashPassword(password);
-  await sql.begin(async (tx) => {
-    const [{ id }] = await tx`insert into nexus.profiles (email, full_name, role_key)
-      values (${email.data}, ${fullName.trim()}, 'super_admin') returning id`;
-    await tx`insert into nexus.passwords (user_id, hash) values (${id}, ${hash})`;
-  });
+  await addSuperAdmin(sql, { fullName: fullName.trim(), email: email.data, password });
   console.log(`Super Admin created.\nEmail: ${email.data}\nTemporary password: ${password}`);
   console.log("Sign in and choose a new password. This one is not shown again.");
 } catch (error) {

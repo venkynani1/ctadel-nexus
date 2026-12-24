@@ -1,4 +1,5 @@
 import "server-only";
+import { appUrl } from "@/lib/app-url";
 import { z } from "zod";
 import { decrypt, encrypt } from "../crypto";
 import { withSystem, type Tx } from "../db";
@@ -36,8 +37,7 @@ export const scopesFor = (key: DriveKey, access: AppConfig["siteAccess"]) =>
         : "Sites.Selected",
   ].join(" ");
 
-export const callbackUrl = () =>
-  new URL("/integrations/microsoft/callback", process.env.APP_URL).toString();
+export const callbackUrl = () => new URL("/integrations/microsoft/callback", appUrl()).toString();
 
 /** Server only, and only after a permission check. */
 export async function appRegistration(tx: Tx): Promise<AppRegistration | null> {

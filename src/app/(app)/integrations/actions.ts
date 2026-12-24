@@ -34,6 +34,7 @@ import { MicrosoftError, startSignIn } from "@/lib/microsoft/oauth";
 import { checkWorkbook, synchronize, testDrive, workbookSources } from "@/lib/microsoft/sync";
 import { formMapping, pullResponses } from "@/lib/microsoft/forms";
 import { FileError } from "@/lib/source-file";
+import { appUrl } from "@/lib/app-url";
 import { cookieOptions } from "@/lib/cookies";
 import { FILE_TOO_LARGE, MAX_FILE_BYTES, type FormState } from "@/lib/utils";
 import { WORKBOOK_NAMES, type WorkbookKind } from "@/lib/workbook";
@@ -129,7 +130,7 @@ export async function connect(service: string): Promise<FormState> {
   (await cookies()).set(
     SIGN_IN_COOKIE,
     encrypt(JSON.stringify(saved), SIGN_IN_COOKIE).toString("base64url"),
-    { ...cookieOptions(process.env.APP_URL!), path: "/integrations/microsoft", maxAge: 600 },
+    { ...cookieOptions(appUrl()), path: "/integrations/microsoft", maxAge: 600 },
   );
   redirect(url);
 }

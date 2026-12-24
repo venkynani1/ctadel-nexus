@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { appUrl } from "./lib/app-url";
 import { sessionCookie } from "./lib/cookies";
 
 /**
@@ -6,7 +7,7 @@ import { sessionCookie } from "./lib/cookies";
  * This is not the security boundary: pages and actions check permissions themselves.
  */
 export function proxy(request: NextRequest) {
-  const appUrl = process.env.APP_URL ?? "";
+  const address = appUrl();
   const nonce = btoa(crypto.randomUUID());
   const isDev = process.env.NODE_ENV === "development";
   const csp = [
@@ -19,11 +20,11 @@ export function proxy(request: NextRequest) {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    ...(appUrl.startsWith("https://") ? ["upgrade-insecure-requests"] : []),
+    ...(address.startsWith("https://") ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 
   // Whether the cookie is still good is checked by each page and action, in the database.
-  if (!request.cookies.has(sessionCookie(appUrl)) && request.nextUrl.pathname !== "/login")
+  if (!request.cookies.has(sessionCookie(address)) && request.nextUrl.pathname !== "/login")
     return NextResponse.redirect(new URL("/login", request.url));
 
   const headers = new Headers(request.headers);

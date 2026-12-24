@@ -1,14 +1,6 @@
 # Deployment
 
-## Before you start
-
-You need:
-
-- [ ] A free Neon account. No existing project of yours has to be paused.
-- [ ] The name and email of the first Super Admin, and ideally of a second one.
-- [ ] A Vercel account that signs in with the GitHub account that owns this repository.
-- [ ] Somewhere safe for the database connection string, `CREDENTIALS_KEY` and backups.
-- [ ] Optional: an AI provider key, and a Microsoft app registration. Both can be added later.
+Everything here happens in the browser. Nothing has to be installed.
 
 ## Free plan limits that affect this app
 
@@ -26,43 +18,43 @@ Checked on the Neon and Vercel websites on 24 December 2026. Check again if you 
 | Vercel daily jobs run once a day, some time in the chosen hour | The daily synchronization starts between 07:00 and 08:00 India time. |
 | Vercel keeps logs for 1 hour | The app's own audit log is kept in the database. |
 | Vercel Hobby is for personal, non-commercial use | Whether an internal team tool fits these terms is your decision. |
-| Vercel Hobby deploys a private repository only when the **latest commit's author** owns the Vercel account | See step 3. |
+| Vercel Hobby deploys a private repository only when the **latest commit's author** owns the Vercel account | See step 1. |
 
-## 1. Neon
+## 1. Merge the code
 
-1. Create a project in **AWS Asia Pacific (Singapore)**. The region cannot be changed later, and `vercel.json` runs the app
-   beside it.
-2. Under **Connect**, copy two connection strings: one with **Connection pooling** on, for the app, and one with it off, for
-   setup and backups. Treat both like passwords, and never paste them into a chat.
-3. Do not turn on Neon Auth or the Data API. The app has its own sign-in and does not need them.
+On GitHub, signed in as the owner, open the pull request and choose **Merge pull request**. The merge has to be yours, because
+Vercel's free plan refuses private code whose latest commit is by Claude or a colleague. The same applies to every update.
 
-## 2. Database and first Super Admin
+## 2. Create the project in Vercel
 
-From your computer, with `DATABASE_URL` in `.env.local` set to the string **without** pooling:
+1. **Add New > Project**, and import `ctadel-nexus`. Leave the build settings as they are.
+2. Open **Environment Variables** and add these four for **Production** only:
 
-    npm install
-    npm run db:migrate
-    npm run create-admin -- "Full Name" name@example.com
+   | Name | Value |
+   | --- | --- |
+   | `FIRST_ADMIN_NAME` | Full name of the first Super Admin |
+   | `FIRST_ADMIN_EMAIL` | Their email |
+   | `FIRST_ADMIN_PASSWORD` | A temporary password: 12 or more characters, with a letter and a number |
+   | `CREDENTIALS_KEY` | 40 or more random characters, for example from a password manager. Keep a copy: saved AI and Microsoft keys cannot be read without it. |
 
-The last command prints a temporary password once. It refuses to run if a Super Admin exists.
-Remove the live value from `.env.local` afterwards.
+3. Press **Deploy**. This first try **stops with "No database is connected"**. That is expected.
 
-## 3. Vercel
+## 3. Connect Neon
 
-1. Bring the finished branch into `master` by merging a pull request **on the GitHub website, signed in as the owner**, with
-   "Create a merge commit" or "Squash and merge". The merge commit is then yours, which Vercel's free plan requires.
-   Commits made by Claude or a colleague are refused. The same applies to every later update.
-2. Import the GitHub repository in Vercel. The framework is detected; `vercel.json` places functions in Singapore.
-3. Add the four variables from `.env.example` for **Production**, with `APP_URL` set to the live `https://` address
-   and `DATABASE_URL` to the string with pooling.
-   Mark `DATABASE_URL`, `CREDENTIALS_KEY` and `CRON_SECRET` as sensitive.
-4. Do not give Preview deployments the live values. Use a separate project or leave them unset.
-5. Deploy, open `/api/health` (it should say `ok`), then sign in.
-6. Connect an AI provider under Administration > AI provider. See [Administration](administration.md).
-7. Connect SharePoint, OneDrive and Forms. See [Connecting Microsoft](microsoft-setup.md).
+1. In the project, open **Storage**, choose **Create Database** and then **Neon**.
+2. Region **Singapore**, **Auth off**, the **Free** plan. The region cannot be changed later, and the app runs beside it.
+3. Connect it to this project for **Production only**. Untick Preview and Development, or test versions of the app would use the
+   real data. Leave the name prefix empty. Vercel then fills in `DATABASE_URL` by itself.
+4. Open **Deployments**, and choose **Redeploy** on the last one. The build creates the tables and the first Super Admin.
+5. Open `/api/health` on the live address. It should say `ok`. Then sign in and choose a new password.
+6. Delete the three `FIRST_ADMIN_` variables.
 
-`vercel.json` calls `/api/sync` once a day at 01:30 UTC, which Vercel's free plan runs some time in that hour. It does
-nothing until a Super Admin turns on the daily run.
+If the build stops, the end of its log says what to correct.
+
+**Optional, later:** `CRON_SECRET` (another 40 random characters) is needed only for the daily synchronization, which runs some
+time between 07:00 and 08:00 India time after a Super Admin turns it on. `APP_URL` is needed only if the app gets its own
+domain and Vercel does not pick it up. Connect the AI provider under Administration > AI provider, and SharePoint, OneDrive
+and Forms with [Connecting Microsoft](microsoft-setup.md).
 
 ## 4. First data and a check with real people
 
@@ -78,6 +70,6 @@ nothing until a Super Admin turns on the daily run.
 
 ## Updates
 
-Run `npm run db:migrate` against the live database first, then deploy. To undo a release, use
-**Instant Rollback** in Vercel; database changes are not rolled back, so migrations must stay compatible
-with the previous release.
+Merge the next pull request yourself. The build updates the database first and the new version goes live after that. To undo
+a release, use **Instant Rollback** in Vercel. Database changes are not rolled back, so migrations must stay compatible with
+the previous release. Make a backup before an update.

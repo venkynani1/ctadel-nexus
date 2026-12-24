@@ -11,6 +11,7 @@ import {
   signInState,
   type SignInState,
 } from "@/lib/microsoft/oauth";
+import { appUrl } from "@/lib/app-url";
 import { cookieOptions } from "@/lib/cookies";
 import { SIGN_IN_COOKIE } from "../../sign-in-cookie";
 
@@ -32,9 +33,9 @@ function readCookie(value: string | undefined): SignInState | null {
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   const answer = (path: string) => {
-    const response = NextResponse.redirect(new URL(path, process.env.APP_URL));
+    const response = NextResponse.redirect(new URL(path, appUrl()));
     response.cookies.set(SIGN_IN_COOKIE, "", {
-      ...cookieOptions(process.env.APP_URL!),
+      ...cookieOptions(appUrl()),
       path: "/integrations/microsoft",
       maxAge: 0,
     });

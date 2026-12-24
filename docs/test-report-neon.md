@@ -6,10 +6,12 @@ the plan at the time. Tests ran on a local PostgreSQL 16, not on Neon itself. AI
 | Check | Result |
 | --- | --- |
 | Type check, lint, production build, `npm audit` for runtime packages | Pass |
-| Database and logic tests | 105 of 105 pass |
+| Database and logic tests | 106 of 106 pass |
 | Browser tests in Chrome | 30 of 30 pass |
 | Setup from an empty database, with a user that has the same rights as Neon's | Pass, up to the first Super Admin's forced password change |
 | Sign-in, users, assistant, documents and reports through a transaction-mode connection pooler, as Neon uses | 11 of 11 pass |
+| The Vercel setup step: no database, missing or wrong first-admin details, first run, second run, preview build | Pass |
+| First sign-in with the secure cookie that is used on https | Pass |
 | Both real workbooks imported | Pass; preview and import took under 1 second each |
 | Backup and restore | Pass; the row counts match |
 | 25 pages at phone width | No sideways scrolling |
