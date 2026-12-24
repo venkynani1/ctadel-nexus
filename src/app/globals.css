@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+/* Colours and type come from the CTaDel monthly decks (Calibri, navy and indigo). */
+@theme {
+  --font-sans: "Carlito", "Calibri", system-ui, sans-serif;
+  --color-navy-950: #0b2142;
+  --color-navy-900: #112a54;
+  --color-navy-800: #1e2a5e;
+  --color-blue-600: #2e5aa8;
+  --color-blue-500: #1c6fd6;
+  --color-indigo-600: #484fa2;
+  --color-tint-100: #ebf1fb;
+  --color-tint-50: #f6f9fd;
+  --color-line: #dde3ee;
+  --color-ink: #1f2937;
+  --color-muted: #5b6577;
+  --color-good: #1e7a50;
+  --color-good-tint: #e5f5ee;
+  --color-warn: #8a6100;
+  --color-warn-tint: #fbf2df;
+  --color-bad: #b23327;
+  --color-bad-tint: #fbeae8;
+}
+
+@layer base {
+  body {
+    @apply bg-tint-50 text-ink font-sans text-base antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-blue-500;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

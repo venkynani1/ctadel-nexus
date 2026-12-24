@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "next build && tsx scripts/deploy.ts",
+  "regions": ["sin1"],
+  "crons": [
+    {
+      "path": "/api/sync",
+      "schedule": "30 1 * * *"
+    }
+  ]
+}
