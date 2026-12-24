@@ -235,7 +235,7 @@ describe("assistant", () => {
       expect(found.notes[0]).toMatch(/not converted/);
     }));
 
-  it("selects by the month a training ran in, and says what has no dates", () =>
+  it("selects by the month a training began in, and says what has no dates", () =>
     inTransaction(async (tx) => {
       const admin = await addUser(tx, "super_admin");
       const base = {
@@ -289,7 +289,8 @@ describe("assistant", () => {
       const feb = await runLookup(tx, user, q);
       const missing = await runLookup(tx, user, { ...q, feedback_missing: true });
       if ("denied" in feb || "denied" in missing) throw new Error("denied");
-      expect(feb.rows.map((r) => r[0])).toEqual(["Okapi B", "Okapi A"]);
+      expect(feb.rows.map((r) => r[0])).toEqual(["Okapi B"]);
+      expect(feb.notes.join(" ")).toMatch(/1 matching training began earlier/);
       expect(feb.notes.join(" ")).toMatch(/1 matching training has no complete dates/);
       expect(missing.rows.map((r) => r[0])).toEqual(["Okapi B"]);
       // A lookup the model fills with nonsense is still harmless.

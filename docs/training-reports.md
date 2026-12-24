@@ -13,7 +13,9 @@ workbook that a Super Admin uploads under Master Data Management.
 
 ## What counts
 
-- A training counts in every month it ran in: it started on or before the last day and ended on or after the first.
+- A training counts once, in the month it **began**, as in the team's November 2026 presentation. The team chose this on
+  24 December 2026 in place of counting it in every month it ran in. Trainings that began earlier and were still running are
+  listed in the checks, and their number is on the overview slide and in the Excel file, but they are not in the totals.
 - Its status is the one at the end of the period. One that was completed later was still On Going, and the Excel file shows
   the workbook's own status beside it.
 - Dates are never guessed. Month names, blanks and dates that look wrong are listed for a person to decide.

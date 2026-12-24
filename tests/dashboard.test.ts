@@ -8,7 +8,7 @@ import { inTransaction, sql } from "./db";
 afterAll(() => sql.end());
 
 describe("monthly activity", () => {
-  it("counts a training in every month it was active in, and leaves doubtful dates out", () =>
+  it("counts a training once, in the month it began, and leaves doubtful dates out", () =>
     inTransaction(async (tx) => {
       // A far-off year keeps this independent of any data already in the database.
       await tx`insert into training_batches (course_title, start_date, end_date, date_quality, status_key, source)
@@ -18,8 +18,8 @@ describe("monthly activity", () => {
         ('Outside', '2097-05-01', '2097-05-02', 'exact', 'completed'),
         ('Typing error in the year', '2098-06-01', '2004-06-02', 'suspect', 'scheduled')) v (t, s, e, q, k)`;
       const f = await trainingFigures(tx, 2098, "2098-12-31");
-      expect(f.months.map((m) => m.value)).toEqual([2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-      expect(f.completed).toBe(2);
+      expect(f.months.map((m) => m.value)).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+      expect(f.completed).toBe(1);
       expect(f.scheduled).toBe(0);
       expect(f.undated).toBeGreaterThanOrEqual(1);
       expect(f.years).toContain(2097);

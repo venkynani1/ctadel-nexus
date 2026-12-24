@@ -56,7 +56,7 @@ const report = (rows: ReportRow[], period: Period = october, choices = {}) =>
   buildReport(rows, period, { add: [], leaveOut: [], note: "", ...choices }, TODAY);
 
 describe("which trainings a report counts", () => {
-  it("counts every training that ran in the month, whenever it began", () => {
+  it("counts a training in the month it began, and names those still running", () => {
     const rows = [
       training({ start: "2026-09-20", end: "2026-10-01" }),
       training({ start: "2026-10-31", end: "2026-10-31" }),
@@ -65,15 +65,20 @@ describe("which trainings a report counts", () => {
       training({ start: "2026-11-01", end: "2026-11-02" }),
     ];
     const r = report(rows);
-    expect(r.counted.map((x) => x.id)).toEqual(rows.slice(0, 3).map((x) => x.id));
-    expect(r.counted.map((x) => x.carriedOver)).toEqual([true, false, true]);
+    expect(r.counted.map((x) => x.id)).toEqual([rows[1].id]);
+    expect(r.continuing.map((x) => x.id)).toEqual([rows[0].id, rows[2].id]);
+    expect(r.checks.find((x) => x.name === "Began earlier")?.rows).toHaveLength(2);
+    // Over the year every training is counted once, so the months add up.
+    const months = [8, 9, 10, 11].map((m) => report(rows, monthPeriod(2026, m)).totals.total);
+    expect(months).toEqual([1, 2, 1, 1]);
+    expect(report(rows, yearPeriod(2026)).totals.total).toBe(5);
   });
 
   it("shows a training completed after month end as On Going, and keeps the source status", () => {
     const row = training({ start: "2026-10-26", end: "2026-11-06" });
     const [counted] = report([row]).counted;
     expect(counted).toMatchObject({ column: "ongoing", status: "Completed", ranOn: true });
-    expect(report([row], monthPeriod(2026, 11)).counted[0].column).toBe("completed");
+    expect(report([row], monthPeriod(2026, 11)).counted).toHaveLength(0);
   });
 
   it("never counts a training without usable dates unless a person ticks it", () => {
@@ -290,8 +295,8 @@ describe("reports from the database", () => {
       const rows = await reportRows(tx, await reportSource(tx));
       const r = report(rows);
       expect(r.totals).toEqual({
-        total: 7,
-        completed: 4,
+        total: 6,
+        completed: 3,
         ongoing: 2,
         scheduled: 0,
         wip: 0,
@@ -314,8 +319,8 @@ describe("reports from the database", () => {
         join report_snapshots s on s.report_run_id = r.id
         where d.id in (${excel.id}, ${slidesFile.id})`;
       expect(runs).toHaveLength(1);
-      expect(runs[0].totals).toMatchObject({ total: 7, completed: 3, wip: 1 });
-      expect((await trainingFigures(tx, 2026, TODAY)).months[9].value).toBe(7);
+      expect(runs[0].totals).toMatchObject({ total: 6, completed: 2, wip: 1 });
+      expect((await trainingFigures(tx, 2026, TODAY)).months[9].value).toBe(6);
     }));
 
   it("lets a joined spelling count under the other name, and separates it again", () =>

@@ -35,8 +35,8 @@ export default async function ReviewPage({ searchParams }: Props) {
         title={`${month ? "Monthly" : "Annual"} report, ${period.label}`}
         description={
           month
-            ? "Every training that ran in this month, with its status at month end."
-            : "Every training that ran in this year."
+            ? "Every training that began in this month, with its status at month end."
+            : "Every training that began in this year."
         }
       />
       <p className="mb-5">

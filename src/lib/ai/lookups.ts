@@ -206,19 +206,25 @@ function select(rows: Training[], q: Lookup) {
     return {
       rows: dated.filter((r) => r.start! > today() && open(r)).reverse(),
       undated: matching.filter((r) => !r.exact && open(r)).length,
+      carried: 0,
       when: `starting after ${shortDate(today())}`,
     };
   }
-  if (!period) return { rows: matching, undated: 0, when: "all dates" };
+  if (!period) return { rows: matching, undated: 0, carried: 0, when: "all dates" };
+  // The same rule as the reports, so a list and a total of one month agree.
   return {
-    rows: dated.filter((r) => r.start! <= period.to && r.end! >= period.from),
+    rows: dated.filter((r) => r.start! >= period.from && r.start! <= period.to),
     undated: matching.length - dated.length,
-    when: `active in ${period.label}`,
+    carried: dated.filter((r) => r.start! < period.from && r.end! >= period.from).length,
+    when: `that began in ${period.label}`,
   };
 }
 const undatedNote = (n: number) =>
   n > 0 &&
   `${n} matching ${n === 1 ? "training has" : "trainings have"} no complete dates and ${n === 1 ? "is" : "are"} not in this list.`;
+const carriedNote = (n: number) =>
+  n > 0 &&
+  `${n} matching ${n === 1 ? "training" : "trainings"} began earlier and still ran in this period. ${n === 1 ? "It counts" : "They count"} in the month of the start, so ${n === 1 ? "it is" : "they are"} not in this list.`;
 const dates = (r: { start: string | null; end: string | null }) =>
   dateRange(r.start, r.end) || "No dates";
 
@@ -262,6 +268,7 @@ const RUN: Record<
         counts.length > 0 && `By status: ${counts.join(", ")}.`,
         q.feedback_missing && "Completed trainings without an overall rating in CTaDel Metrics.",
         undatedNote(found.undated),
+        carriedNote(found.carried),
       ],
     );
   },
@@ -287,7 +294,7 @@ const RUN: Record<
     const by = q.group_by === "trainer" ? null : q.group_by;
     const note = [
       `Source: ${source.name} workbook, counted as in the reports.`,
-      !month && "A training that runs across months counts in each of them, but once in the year.",
+      !month && "A training counts once, in the month it began.",
     ];
     if (by && by !== "month") {
       const groups = {
@@ -543,6 +550,7 @@ const RUN: Record<
       [
         "Scores are out of 5.",
         undatedNote(found.undated),
+        carriedNote(found.carried),
         !q.account.length &&
           comments.length > 0 &&
           `Comments in the reports made here: ${comments

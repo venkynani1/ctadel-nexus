@@ -191,11 +191,11 @@ type Content = (eyebrow: string, title: string, note: string) => Slide;
 function overview(facts: ReportFacts, parts: Parts, measure: Measure, remark: string): Slide[] {
   const { report } = facts;
   const { totals, period } = report;
-  const carried = report.counted.filter((r) => r.carriedOver).length;
+  const carried = report.continuing.length;
   const split = combined(totals)
     ? ` On Going ${totals.ongoing}, Scheduled ${totals.scheduled}.`
     : "";
-  const note = `${basisLine(report)}.${carried ? ` ${carried} began earlier.` : ""}${split} ${sourceLine(facts)}.`;
+  const note = `${basisLine(report)}.${carried ? ` ${carried} more began earlier and still ran.` : ""}${split} ${sourceLine(facts)}.`;
   const widths = [1_881_561, 2_060_859, 1_665_625, 3_133_634, 1_431_340, 1_130_335];
   const remarkHeight = remark
     ? 60_000 + 182_880 * lineCount(measure, remark, 12, WIDTH - 182_880, true)
@@ -293,7 +293,7 @@ function accountCards(
     return [
       emptySlide(
         content("CTADEL", "CTaDel Training", ""),
-        "No CTaDel training ran in this period.",
+        "No CTaDel training began in this period.",
       ),
     ];
   return chunks(cards, 9).map((page, n) => {
@@ -451,7 +451,7 @@ function programmes(rows: CountedRow[], content: Content, measure: Measure): Sli
     return [
       emptySlide(
         content("EXTERNAL PROGRAMS", "External Trainings", ""),
-        "No external training ran in this period.",
+        "No external training began in this period.",
       ),
     ];
   return Array.from({ length: total }, (_, n) => {
@@ -479,7 +479,7 @@ function comparison({ months = [] }: ReportFacts, content: Content): Slide {
   const slide = content(
     "MONTHLY COMPARISON",
     "Trainings Each Month",
-    "Each month as in its own report. A training that ran in two months is in both, so the months do not add up to the year.",
+    "Each month as in its own report. A training counts once, in the month it began.",
   );
   slide.frame("rIdChart", { x: LEFT, y: 1_260_000, w: WIDTH, h: 2_860_000 });
   slide.chart = "rIdChart";

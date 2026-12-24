@@ -131,7 +131,7 @@ export default async function DashboardPage({ searchParams }: Props) {
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <CardTitle>Trainings active each month</CardTitle>
-          <p className="mb-5 text-sm text-muted">A training counts in every month it ran in.</p>
+          <p className="mb-5 text-sm text-muted">A training counts once, in the month it began.</p>
           {hasTraining ? (
             <ColumnChart data={training.months} unit="Trainings" />
           ) : (
