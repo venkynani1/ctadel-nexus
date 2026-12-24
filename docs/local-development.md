@@ -22,6 +22,14 @@ The browser tests need the app running, plus `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PA
 who has already replaced the temporary password. The third test expects that person to be the only
 active Super Admin. Set `CHROME_PATH` to use an installed Chrome, or run `npx playwright install chromium`.
 
+The vendor tests use a stand-in AI server, so they need no key and cost nothing. Start it and point the app at it:
+
+    node tests/e2e/fake-ai.mjs
+    ANTHROPIC_BASE_URL=http://localhost:9100 npm start
+
+Never set `ANTHROPIC_BASE_URL` on the live app. Sign-in is limited to 8 tries in 15 minutes, so repeated
+runs need `delete from nexus.rate_limits` on the test database.
+
 ## Changing the database
 
 Add a new numbered file to `supabase/migrations`; never edit one that has been applied. Every new

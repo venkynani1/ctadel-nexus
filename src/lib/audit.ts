@@ -33,6 +33,13 @@ export const auditActor = (e: AuditEntry) =>
 const SENTENCES: Record<string, string> = {
   login: "signed in",
   password_changed: "changed their password",
+  ai_extraction: "read a requirement with AI",
+  ai_connected: "connected the AI provider",
+  ai_disconnected: "disconnected the AI provider",
+  enquiry_marked_sent: "marked a vendor email as sent",
+  enquiry_sent_undone: "changed a sent vendor email back to a draft",
+  vendor_import: "imported vendors from Excel",
+  vendor_export: "exported the vendor list",
   login_failed: "could not sign in",
 };
 const VERBS: Record<string, string> = { insert: "added", update: "changed", delete: "removed" };

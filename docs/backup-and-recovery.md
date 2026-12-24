@@ -15,6 +15,9 @@ Use PostgreSQL client tools at least as new as the server, and the **session** p
 The files hold employee data and password hashes. Keep them encrypted in a restricted folder, never in
 GitHub. From Phase 3 on, generated files in Supabase Storage need a separate copy.
 
+Keep a copy of `CREDENTIALS_KEY` apart from these files. Without it, a restored database cannot use its
+saved AI key, and a Super Admin must enter the key again.
+
 ## Restore
 
 Practise on an empty project, never first on the live one.

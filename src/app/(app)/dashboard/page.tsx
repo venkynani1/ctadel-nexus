@@ -18,8 +18,8 @@ import { formatDateTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-const QUICK_ACTIONS: { area: Area; label: string }[] = [
-  { area: "vendor_enquiry", label: "Create vendor enquiry" },
+const QUICK_ACTIONS: { area: Area; label: string; href?: string }[] = [
+  { area: "vendor_enquiry", label: "Create vendor enquiry", href: "/vendor-enquiry/new" },
   { area: "trainer_evaluation", label: "Evaluate a trainer" },
   { area: "training_feedback", label: "Create feedback report" },
   { area: "training_reports", label: "Generate monthly report" },
@@ -141,7 +141,7 @@ export default async function DashboardPage({ searchParams }: Props) {
           <Card>
             <CardTitle className="mb-3">Quick actions</CardTitle>
             <ul className="divide-y divide-line">
-              {actions.map(({ area, label, def }) => (
+              {actions.map(({ area, label, href, def }) => (
                 <li key={area} className="flex items-center justify-between py-2.5">
                   {def.phase ? (
                     <>
@@ -149,7 +149,10 @@ export default async function DashboardPage({ searchParams }: Props) {
                       <span className="text-sm text-muted">Arrives in Phase {def.phase}</span>
                     </>
                   ) : (
-                    <Link href={def.href} className="font-bold text-blue-600 hover:underline">
+                    <Link
+                      href={href ?? def.href}
+                      className="font-bold text-blue-600 hover:underline"
+                    >
                       {label}
                     </Link>
                   )}

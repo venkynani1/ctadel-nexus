@@ -8,7 +8,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { type FormState } from "@/lib/utils";
+import { cn, type FormState } from "@/lib/utils";
 import { Button } from "./button";
 import { inputClass } from "./form-styles";
 
@@ -24,6 +24,33 @@ export function Field({
       <label className="block">
         <span className="mb-1 block font-bold text-navy-800">{label}</span>
         <input className={inputClass} aria-describedby={hint && hintId} {...props} />
+      </label>
+      {hint && (
+        <p id={hintId} className="mt-1 text-sm text-muted">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function TextAreaField({
+  label,
+  hint,
+  className,
+  ...props
+}: React.ComponentProps<"textarea"> & { label: string; hint?: string }) {
+  const hintId = useId();
+  return (
+    <div className={className}>
+      <label className="block">
+        <span className="mb-1 block font-bold text-navy-800">{label}</span>
+        <textarea
+          rows={3}
+          className={cn(inputClass, "h-auto py-2")}
+          aria-describedby={hint && hintId}
+          {...props}
+        />
       </label>
       {hint && (
         <p id={hintId} className="mt-1 text-sm text-muted">

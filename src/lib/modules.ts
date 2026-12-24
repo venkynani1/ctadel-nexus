@@ -38,16 +38,14 @@ export const MODULES: ModuleDef[] = [
   {
     area: "vendor_enquiry",
     name: "Vendor Enquiry AI",
-    href: "/m/vendor-enquiry",
-    phase: 2,
+    href: "/vendor-enquiry",
     summary:
       "Turns a training requirement into vendor enquiry emails your team can review, copy and send.",
   },
   {
     area: "vendors",
     name: "Vendor Database",
-    href: "/m/vendors",
-    phase: 2,
+    href: "/vendors",
     summary: "Vendors, contacts, trainer profiles, quotations and past engagements in one place.",
   },
   {

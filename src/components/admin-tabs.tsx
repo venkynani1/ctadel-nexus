@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { name: "Users", href: "/administration" },
   { name: "Role permissions", href: "/administration/roles" },
+  { name: "AI provider", href: "/administration/ai" },
   { name: "Audit log", href: "/administration/audit" },
 ];
 

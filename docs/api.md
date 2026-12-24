@@ -1,7 +1,8 @@
 # Server interface
 
 There is no public API. `GET /api/health` reports whether the database answers and needs no sign-in.
-Everything else runs through server-rendered pages and these server actions:
+`GET /vendors/export` downloads the vendor workbook (`vendors.export`), or the empty import template with
+`?template` (`vendors.manage`). Everything else runs through server-rendered pages and these server actions:
 
 | Action | Permission |
 | --- | --- |
@@ -11,6 +12,14 @@ Everything else runs through server-rendered pages and these server actions:
 | `createUser` | `administration.create` |
 | `updateUser`, `resetPassword` | `administration.edit` |
 | `saveOverrides`, `saveRole` | `administration.manage`, and the database also requires Super Admin |
+| `createVendor` | `vendors.create` |
+| `updateVendor` | `vendors.edit` |
+| `saveContact`, `saveTrainer` | `vendors.create` to add, `vendors.edit` to change |
+| `addQuotation` | `vendor_commercials.create` |
+| `importVendorFile` | `vendors.manage` |
+| `readRequirement`, `createRequirement`, `createEnquiry` | `vendor_enquiry.create` |
+| `updateRequirement`, `saveEmail`, `undoSent`, `setReplied` | `vendor_enquiry.edit` |
+| `saveAi`, `testAi`, `disconnectAi` | `integrations.manage` |
 
 ## Security model
 
@@ -22,4 +31,5 @@ Everything else runs through server-rendered pages and these server actions:
 `withSystem` skips step 3. Use it only where no user exists yet, such as sign-in limits.
 
 The `nexus` schema is not exposed by Supabase's Data API, session cookies cannot be read by scripts, and
-no key reaches the browser. `integration_credentials` is unreadable by the app role by design.
+no key reaches the browser. `integration_credentials` is unreadable by the app role by design. The AI key in it is
+encrypted with `CREDENTIALS_KEY`, and only its last four characters are ever shown.

@@ -22,7 +22,13 @@ async function newPage(browser: Browser) {
 test("pages need a sign-in, and a wrong password says nothing about the account", async ({
   page,
 }) => {
-  for (const path of ["/dashboard", "/administration", "/settings", "/m/vendors"]) {
+  for (const path of [
+    "/dashboard",
+    "/administration",
+    "/settings",
+    "/vendors",
+    "/vendor-enquiry",
+  ]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login$/);
   }
@@ -59,7 +65,14 @@ test("a user's whole life: created, restricted, given access, deactivated", asyn
   const menu = viewer.getByRole("navigation", { name: "Main" });
   await expect(menu.getByRole("link", { name: /Vendor Database/ })).toBeVisible();
   await expect(menu.getByRole("link", { name: "Administration" })).toHaveCount(0);
-  for (const path of ["/administration", "/administration/audit", "/m/integrations"]) {
+  for (const path of [
+    "/administration",
+    "/administration/audit",
+    "/m/integrations",
+    "/vendor-enquiry",
+    "/vendors/new",
+    "/vendors/import",
+  ]) {
     await viewer.goto(path);
     await expect(viewer).toHaveURL(/no-access/);
   }

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
 import { withUser } from "@/lib/db";
+import { databaseMessage } from "@/lib/form-error";
 import { ACTIONS, PERMISSION_AREAS, type Area } from "@/lib/modules";
 import { temporaryPassword } from "@/lib/password";
 import { adminClient } from "@/lib/supabase/server";
@@ -11,16 +12,6 @@ import type { FormState } from "@/lib/utils";
 
 const role = z.enum(["super_admin", "admin", "viewer"]);
 const AREAS = Object.keys(PERMISSION_AREAS) as Area[];
-
-/** Turns the database's own guard messages into form errors. Anything else is a fault. */
-function guardMessage(error: unknown): string {
-  const e = error as { code?: string; message?: string };
-  if ((e.code === "42501" || e.code === "P0001") && e.message)
-    return e.message.startsWith("new row violates") || e.message.startsWith("permission denied")
-      ? "You do not have permission to do this."
-      : `${e.message}.`;
-  throw error;
-}
 
 export async function createUser(_: FormState, data: FormData): Promise<FormState> {
   const actor = await requirePermission("administration", "create");
@@ -55,7 +46,7 @@ export async function createUser(_: FormState, data: FormData): Promise<FormStat
     );
   } catch (cause) {
     await auth.deleteUser(id); // Do not leave a sign-in without a profile behind.
-    return { error: guardMessage(cause) };
+    return { error: databaseMessage(cause) };
   }
   revalidatePath("/administration");
   return {
@@ -85,7 +76,7 @@ export async function updateUser(userId: string, _: FormState, data: FormData): 
     );
     if (!rows.length) return { error: "This user no longer exists." };
   } catch (cause) {
-    return { error: guardMessage(cause) };
+    return { error: databaseMessage(cause) };
   }
   // The profile check already blocks an inactive user. The ban also stops new sign-ins.
   const { error } = await adminClient().auth.admin.updateUserById(id, {
@@ -155,7 +146,7 @@ export async function saveOverrides(
       }
     });
   } catch (cause) {
-    return { error: guardMessage(cause) };
+    return { error: databaseMessage(cause) };
   }
   revalidatePath("/", "layout");
   return { success: "Permissions saved." };
@@ -180,7 +171,7 @@ export async function saveRole(roleKey: string, _: FormState, data: FormData): P
       }
     });
   } catch (cause) {
-    return { error: guardMessage(cause) };
+    return { error: databaseMessage(cause) };
   }
   revalidatePath("/", "layout");
   return { success: "Role saved." };

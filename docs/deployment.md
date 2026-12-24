@@ -4,6 +4,7 @@
 
 - Supabase allows two active free projects, pauses a project after about a week without activity, and
   makes **no automatic backups** on the free plan. See [Backup and recovery](backup-and-recovery.md).
+- Vercel accepts requests up to 4.5 MB, so uploads are limited to 4 MB.
 - Vercel's Hobby plan is for personal, non-commercial use under its terms.
 
 Check both pricing pages before go-live, because limits change.
@@ -30,10 +31,11 @@ Remove the live values from `.env.local` afterwards.
 ## 3. Vercel
 
 1. Import the GitHub repository. The framework is detected; `vercel.json` places functions in Mumbai.
-2. Add the five variables from `.env.example` for **Production**, with `APP_URL` set to the live `https://` address.
-   Mark `DATABASE_URL` and `SUPABASE_SECRET_KEY` as sensitive.
+2. Add the six variables from `.env.example` for **Production**, with `APP_URL` set to the live `https://` address.
+   Mark `DATABASE_URL`, `SUPABASE_SECRET_KEY` and `CREDENTIALS_KEY` as sensitive.
 3. Do not give Preview deployments the live values. Use a separate project or leave them unset.
 4. Deploy, open `/api/health` (it should say `ok`), then sign in.
+5. Connect an AI provider under Administration > AI provider. See [Administration](administration.md).
 
 ## Updates
 
