@@ -2,7 +2,9 @@
 
 There is no public API. `GET /api/health` reports whether the database answers and needs no sign-in.
 `GET /vendors/export` downloads the vendor workbook (`vendors.export`), or the empty import template with
-`?template` (`vendors.manage`). Everything else runs through server-rendered pages and these server actions:
+`?template` (`vendors.manage`). `GET /documents/{id}` downloads a generated document (view permission on
+its module, plus `export` on that module or on `documents`). `GET /master-data/{id}/file` downloads an original workbook
+(`master_data.export` or `manage`). Everything else runs through server-rendered pages and these server actions:
 
 | Action | Permission |
 | --- | --- |
@@ -19,6 +21,10 @@ There is no public API. `GET /api/health` reports whether the database answers a
 | `importVendorFile` | `vendors.manage` |
 | `readRequirement`, `createRequirement`, `createEnquiry` | `vendor_enquiry.create` |
 | `updateRequirement`, `saveEmail`, `undoSent`, `setReplied` | `vendor_enquiry.edit` |
+| `createEvaluation` | `trainer_evaluation.create` |
+| `saveResult` | `trainer_evaluation.edit` |
+| `createManual`, `createSmart`, `tidyComments` | `training_feedback.create` |
+| `uploadWorkbook`, `restoreVersion`, `confirmImport`, `rejectImport` | `master_data.manage` |
 | `saveAi`, `testAi`, `disconnectAi` | `integrations.manage` |
 
 ## Security model

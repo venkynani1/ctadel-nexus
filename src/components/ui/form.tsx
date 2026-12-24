@@ -111,6 +111,7 @@ export function ActionForm({
   pendingLabel,
   variant,
   resetOnSuccess,
+  readOnly,
   className,
   children,
 }: {
@@ -119,6 +120,8 @@ export function ActionForm({
   pendingLabel: string;
   variant?: "primary" | "outline" | "danger";
   resetOnSuccess?: boolean;
+  /** Shows the values without a way to change them. */
+  readOnly?: boolean;
   className?: string;
   children?: React.ReactNode;
 }) {
@@ -139,12 +142,14 @@ export function ActionForm({
         startTransition(() => formAction(data));
       }}
     >
-      <fieldset disabled={!hydrated} className="min-w-0 space-y-4">
+      <fieldset disabled={!hydrated || readOnly} className="min-w-0 space-y-4">
         {children}
         <Message state={state} />
-        <Button type="submit" variant={variant} disabled={pending}>
-          {pending ? pendingLabel : submit}
-        </Button>
+        {!readOnly && (
+          <Button type="submit" variant={variant} disabled={pending}>
+            {pending ? pendingLabel : submit}
+          </Button>
+        )}
       </fieldset>
     </form>
   );

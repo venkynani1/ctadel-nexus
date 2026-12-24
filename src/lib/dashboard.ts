@@ -97,9 +97,12 @@ export async function enquiryFigures(tx: Tx) {
 export async function feedbackFigures(tx: Tx, year: number) {
   const [count] = await tx`select count(*)::int as total from training_feedback`;
   const scores = await tx<{ month: number; score: number }[]>`
-    select extract(month from end_date)::int as month, round(avg(score_overall), 2)::float as score
-    from training_feedback
-    where score_overall is not null and extract(year from end_date) = ${year}
+    select extract(month from end_date)::int as month, round(avg(score), 2)::float as score
+    from (select end_date, overall_rating as score from training_batches where archived_at is null
+          union all
+          -- Reports made from a batch repeat its rating, so only typed-in reports are added.
+          select end_date, score_overall from training_feedback where batch_id is null) s
+    where score is not null and extract(year from end_date) = ${year}
     group by 1`;
   return {
     total: count.total as number,

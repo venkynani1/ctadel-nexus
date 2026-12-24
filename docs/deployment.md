@@ -4,6 +4,8 @@
 
 - Supabase allows two active free projects, pauses a project after about a week without activity, and
   makes **no automatic backups** on the free plan. See [Backup and recovery](backup-and-recovery.md).
+- The free database holds 500 MB, and generated documents and workbooks count towards it. A feedback
+  report takes about 0.2 MB and a workbook about 0.5 MB.
 - Vercel accepts requests up to 4.5 MB, so uploads are limited to 4 MB.
 - Vercel's Hobby plan is for personal, non-commercial use under its terms.
 

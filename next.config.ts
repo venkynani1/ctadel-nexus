@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The Word masters and fonts are read from disk, so they must ship with the server code.
+  outputFileTracingIncludes: { "/**": ["./templates/**/*"] },
   // Uploads go up to 4 MB, plus the form around them. Vercel stops at 4.5 MB.
   experimental: { serverActions: { bodySizeLimit: "4.4mb" }, proxyClientMaxBodySize: "4.4mb" },
   turbopack: {

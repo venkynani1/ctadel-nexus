@@ -1,0 +1,332 @@
+import { strFromU8, unzipSync } from "fflate";
+import { afterAll, describe, expect, it } from "vitest";
+import { dateRange } from "@/lib/dates";
+import { feedbackFigures } from "@/lib/dashboard";
+import { evaluationDocx, type EvaluationData } from "@/lib/documents/evaluation";
+import { feedbackDocuments, score, type FeedbackData } from "@/lib/documents/feedback";
+import { storeDocument } from "@/lib/documents/store";
+import { fileName, templateFile } from "@/lib/documents/template";
+import { manualForm, missingFields, splitComments } from "@/lib/feedback";
+import { applyImport, planImport } from "@/lib/metrics-import";
+import { parseMetricsWorkbook } from "@/lib/metrics-workbook";
+import { readSource } from "@/lib/source-file";
+import { actAs, actAsOwner, addUser, inTransaction, refused, sql } from "./db";
+import { metricsWorkbook, type Course } from "./metrics-fixture";
+
+afterAll(() => sql.end());
+
+const feedback: FeedbackData = {
+  course: "Kafka & Streams <Batch 2>",
+  startDate: "2026-08-11",
+  endDate: "2026-09-01",
+  trainer: "Sample Trainer",
+  participants: 31,
+  admin: 4.8,
+  material: 4.75,
+  delivery: 5,
+  overall: 4.8,
+  comments: ["The labs were useful.", "More time for questions would help."],
+  preparedBy: "Asha Rao",
+  preparedOn: "2026-09-02",
+};
+const evaluation: EvaluationData = {
+  course: "Kafka",
+  vendor: "Sample Vendor",
+  trainer: "Sample Trainer",
+  evaluatedOn: "2026-12-24",
+  mode: "over_phone",
+  modeDetails: null,
+  evaluators: [{ name: "Asha", email: "asha@example.test" }],
+  ratings: [],
+  overseas: null,
+  available: null,
+  trainerRemarks: null,
+  vendorRemarks: null,
+  decision: null,
+  reason: null,
+};
+const parts = (docx: Uint8Array) => unzipSync(new Uint8Array(docx));
+const documentXml = (docx: Uint8Array) => strFromU8(parts(docx)["word/document.xml"]);
+const words = (xml: string) => xml.replace(/<\/w:p>/g, "\n").replace(/<[^>]+>/g, "");
+
+describe("Word forms", () => {
+  it("change only the text, and keep every other part of the original", async () => {
+    for (const [name, made] of [
+      ["trainer-evaluation.docx", (await evaluationDocx(evaluation)).data],
+      ["training-feedback.docx", (await feedbackDocuments(feedback))[0].data],
+    ] as const) {
+      const before = parts(await templateFile(name));
+      const after = parts(made);
+      expect(Object.keys(after)).toEqual(Object.keys(before));
+      for (const part of Object.keys(before))
+        if (!["word/document.xml", "docProps/core.xml"].includes(part))
+          expect(Buffer.from(after[part]).equals(Buffer.from(before[part])), part).toBe(true);
+      expect(documentXml(made)).not.toContain("{{");
+      expect(strFromU8(after["docProps/core.xml"])).not.toContain("{{");
+    }
+  });
+
+  it("evaluation: blank ratings, chosen mode marked, one row for each evaluator", async () => {
+    const { data, name } = await evaluationDocx({
+      ...evaluation,
+      evaluators: [
+        { name: "Asha", email: "asha@example.test" },
+        { name: "Ben", email: "ben@example.test" },
+        { name: "Chitra", email: "chitra@example.test" },
+      ],
+    });
+    expect(name).toBe("Kafka_Sample Trainer_Sample Vendor_FeedbackForm.docx");
+    const xml = documentXml(data);
+    const text = words(xml);
+    for (const t of ["Course: Kafka", "24-12-2026", "Asha, asha@", "Ben, ben@", "Chitra, chitra@"])
+      expect(text).toContain(t);
+    const marked = [
+      ...xml.matchAll(/yellow"\/>(?:(?!<\/w:rPr><\/w:pPr>|<w:t[ >]).)*<w:t[^>]*>([^<]*)</g),
+    ];
+    expect(marked.map((m) => m[1]).join("")).toMatch(/^m\s+Over\s+phone$/);
+  });
+
+  it("evaluation: a recorded result fills the ratings and marks the decision", async () => {
+    const { data } = await evaluationDocx({
+      ...evaluation,
+      ratings: [{ rating: "5", remarks: "Clear answers" }],
+      decision: "hold",
+      reason: "Needs a second call",
+    });
+    const xml = documentXml(data);
+    expect(words(xml)).toContain("Clear answers");
+    expect(words(xml)).toContain("Needs a second call");
+    expect(xml).toMatch(/yellow"\/>(?:(?!<w:t[ >]).)*<w:t[^>]*>\s*Hold and re-evaluate/);
+  });
+
+  it("feedback: Word and PDF hold the same facts", async () => {
+    const [word, pdf] = await feedbackDocuments(feedback);
+    expect(word.name).toBe("Kafka & Streams Batch 2_FeedbackForm.docx");
+    expect(pdf.name).toBe("Kafka & Streams Batch 2_FeedbackForm.pdf");
+    const inWord = (await readSource(word.data, word.name)).text;
+    const inPdf = (await readSource(pdf.data, pdf.name)).text.replace(/\s+/g, " ");
+    for (const t of [
+      "Kafka & Streams <Batch 2>",
+      "11 Aug to 1 Sep 2026",
+      "Sample Trainer",
+      "4.75",
+      "5.0",
+      "Asha Rao",
+      "2 Sep 2026",
+      "The labs were useful.",
+      "More time for questions would help.",
+    ]) {
+      expect(inPdf).toContain(t);
+      expect(documentXml(word.data)).toContain(
+        t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"),
+      );
+    }
+    expect(inWord).toContain("Kafka & Streams <Batch 2>");
+    // Word keeps a second copy of each text box for older versions. Both must match.
+    expect(documentXml(word.data).split("The labs were useful.").length).toBe(3);
+  });
+
+  it("feedback: the comment box grows, and too much text is refused instead of cut", async () => {
+    const [long] = await feedbackDocuments({ ...feedback, comments: Array(25).fill("Good.") });
+    expect(
+      Math.max(
+        ...[...documentXml(long.data).matchAll(/height:([\d.]+)pt/g)].map((m) => Number(m[1])),
+      ),
+    ).toBeGreaterThan(168);
+    await expect(
+      feedbackDocuments({ ...feedback, comments: Array(60).fill("Good.") }),
+    ).rejects.toThrow(/lines too long for the one-page form/);
+    await expect(feedbackDocuments({ ...feedback, comments: ["Great 👍"] })).rejects.toThrow("👍");
+  });
+
+  it("formats scores, dates and file names", () => {
+    expect([5, 4.75, 4.8, null].map(score)).toEqual(["5.0", "4.75", "4.8", ""]);
+    expect(dateRange("2025-12-22", "2026-01-25")).toBe("22 Dec 2025 to 25 Jan 2026");
+    expect(dateRange("2026-03-05", "2026-03-05")).toBe("5 Mar 2026");
+    expect(fileName(['A/B: "C"?', "D."], "x.docx")).toBe("A B C_D_x.docx");
+  });
+});
+
+describe("feedback form", () => {
+  const form = {
+    course_title: "Kafka",
+    prepared_by: "Asha",
+    trainer_name: "",
+    start_date: "",
+    end_date: "",
+    participants: "",
+    score_admin: "",
+    score_material: "",
+    score_trainer: "",
+    score_overall: "",
+  };
+  it("keeps blanks blank and names each gap", () => {
+    const v = manualForm.parse(form);
+    expect(v.participants).toBeNull();
+    expect(missingFields(v)).toHaveLength(8);
+    expect(missingFields({ ...v, participants: 0 })).not.toContain("participants");
+  });
+  it("refuses impossible values", () => {
+    for (const bad of [
+      { score_admin: "6" },
+      { score_admin: "good" },
+      { participants: "2.5" },
+      { start_date: "2026-02-02", end_date: "2026-02-01" },
+    ])
+      expect(manualForm.safeParse({ ...form, ...bad }).success).toBe(false);
+  });
+  it("splits pasted lines without their bullets", () =>
+    expect(splitComments("• One\r\n\n2. Two\n- Three\n-4 degrees")).toEqual([
+      "One",
+      "Two",
+      "Three",
+      "-4 degrees",
+    ]));
+});
+
+describe("Metrics workbook", () => {
+  const parse = async (courses: Course[]) => parseMetricsWorkbook(await metricsWorkbook(courses));
+
+  it("reads both Status columns apart, and turns doubtful values into notes", async () => {
+    const { rows } = await parse([
+      { title: "Fine" },
+      {
+        title: "Odd",
+        nominated: "65 (Client)",
+        status: "Client",
+        scores: ["NA", null, 9, 4],
+        end: "2026-08-01",
+      },
+    ]);
+    expect(rows[0].batch).toMatchObject({
+      source_status: "Completed",
+      status_key: "completed",
+      nominated: 31,
+      feedback_material: 4.75,
+      date_quality: "exact",
+      source_notes: [],
+    });
+    expect(rows[0].cells["Status (2)"]).toBe("2026-09-03");
+    expect(rows[1].batch).toMatchObject({
+      nominated: null,
+      status_key: null,
+      feedback_admin: null,
+      feedback_trainer: null,
+      date_quality: "suspect",
+    });
+    expect(rows[1].batch.source_notes.join()).toMatch(/65 \(Client\).*"9"/);
+  });
+
+  it("refuses a sheet with a missing column", async () =>
+    expect(
+      parseMetricsWorkbook(await metricsWorkbook([{ title: "A" }], "Course_Title")),
+    ).rejects.toThrow("missing columns: Course_Title"));
+
+  it("adds, updates, keeps and never deletes across uploads", () =>
+    inTransaction(async (tx) => {
+      const user = await addUser(tx, "super_admin");
+      await actAs(tx, user);
+      const [{ id: workbook }] = await tx`
+        insert into master_workbooks (kind, name) values ('ctadel_metrics', 'x')
+        on conflict (kind) do update set name = excluded.name returning id`;
+      await actAsOwner(tx);
+      await tx`update source_records set workbook_id = (select id from master_workbooks where kind = 'requirement_status')`;
+      await actAs(tx, user);
+      let n = 1000;
+      const upload = async (courses: Course[]) => {
+        const plan = await planImport(tx, workbook, await parse(courses));
+        const [v] =
+          await tx`insert into workbook_versions ${tx({ workbook_id: workbook, version_no: ++n, file_name: "m.xlsx", storage_path: `t/${n}`, sha256: String(n), size_bytes: 1 })} returning id`;
+        await applyImport(tx, workbook, v.id, plan.changes);
+        return plan.summary;
+      };
+      const mine =
+        () => tx`select b.id, b.course_title, b.start_date::text as start, b.nominated from training_batches b
+                            join source_records r on r.batch_id = b.id where r.workbook_id = ${workbook} order by 2, 3`;
+
+      const a = { title: "Java - Batch 1" };
+      const b = { title: "Java - Batch 2", start: "2026-08-20" };
+      const same1 = { title: "Kafka", start: "2026-03-01", end: "2026-03-02" };
+      const same2 = { title: "Kafka", start: "2026-05-01", end: "2026-05-02" };
+      expect(await upload([a, b, same1, same2])).toMatchObject({ new: 4, modified: 0 });
+      const first = await mine();
+      // Same file again, in another order: rows are not recognised by position.
+      expect(await upload([same2, b, a, same1])).toMatchObject({
+        new: 0,
+        modified: 0,
+        unchanged: 4,
+        possible_deletion: 0,
+      });
+
+      // One corrected start date, one changed count, one row gone, one new.
+      expect(
+        await upload([
+          { ...a, start: "2026-08-12" },
+          { ...same1, nominated: 40 },
+          same2,
+          { title: "Go" },
+        ]),
+      ).toMatchObject({ new: 1, modified: 2, unchanged: 1, possible_deletion: 1 });
+      const after = await mine();
+      expect(after).toHaveLength(5);
+      const find = (t: string, i = 0) => after.filter((r) => r.course_title === t)[i];
+      expect(find("Java - Batch 1")).toMatchObject({ id: first[0].id, start: "2026-08-12" });
+      expect(find("Kafka")).toMatchObject({ nominated: 40 });
+      expect(find("Java - Batch 2")).toBeTruthy();
+
+      // Two rows nobody can tell apart are left out, and the record behind them is not called missing.
+      expect(await upload([a, a, same1, same2, b, { title: "Go" }])).toMatchObject({
+        ambiguous: 2,
+      });
+      expect(await mine()).toHaveLength(5);
+    }));
+
+  it("a stored file follows its document's permissions, and cannot be changed", () =>
+    inTransaction(async (tx) => {
+      const admin = await addUser(tx, "admin");
+      const viewer = await addUser(tx, "viewer");
+      await actAs(tx, admin);
+      const file = { name: "a.docx", data: Buffer.from("x") };
+      for (const kind of ["trainer_evaluation", "training_feedback"] as const)
+        await storeDocument(tx, file, { kind, course_title: `T ${admin}`, created_by: admin });
+      const visible =
+        () => tx`select d.kind from documents d join stored_files f on f.path = d.storage_path
+                               where d.course_title = ${`T ${admin}`} order by 1`;
+      expect((await visible()).map((r) => r.kind)).toEqual([
+        "trainer_evaluation",
+        "training_feedback",
+      ]);
+      expect(await refused(tx, (sp) => sp`update stored_files set data = 'y'`)).toMatch(
+        /permission/,
+      );
+      expect(
+        await refused(
+          tx,
+          (sp) =>
+            sp`insert into workbook_versions (workbook_id, version_no, file_name, storage_path, sha256, size_bytes) select id, 9999, 'x', 'x', 'x', 1 from master_workbooks limit 1`,
+        ),
+      ).toMatch(/row-level/);
+      await actAs(tx, viewer);
+      expect((await visible()).map((r) => r.kind)).toEqual(["training_feedback"]);
+      expect(
+        await refused(tx, (sp) =>
+          storeDocument(sp, file, {
+            kind: "training_feedback",
+            course_title: "x",
+            created_by: viewer,
+          }),
+        ),
+      ).toMatch(/row-level/);
+    }));
+
+  it("the score trend counts a batch once, even after its report is made", () =>
+    inTransaction(async (tx) => {
+      const [b] =
+        await tx`insert into training_batches (course_title, start_date, end_date, date_quality, overall_rating)
+                           values ('T', '2031-05-01', '2031-05-02', 'exact', 4) returning id`;
+      await tx`insert into training_feedback (batch_id, entry_mode, course_title, end_date, score_overall, prepared_by, prepared_on)
+               values (${b.id}, 'smart', 'T', '2031-05-02', 4, 'x', '2031-05-02'),
+                      (null, 'manual', 'U', '2031-05-03', 5, 'x', '2031-05-03')`;
+      expect((await feedbackFigures(tx, 2031)).trend[4].value).toBe(4.5);
+    }));
+});

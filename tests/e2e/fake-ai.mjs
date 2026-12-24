@@ -20,7 +20,11 @@ createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
   const authorized = req.headers.authorization === "Bearer test-key-1234";
-  const answer = body.includes("connection test") ? { ok: true } : requirement;
+  const answer = body.includes("connection test")
+    ? { ok: true }
+    : body.includes("participant_comments")
+      ? { comments: ["The labs were useful.", "More time for questions would help."] }
+      : requirement;
   res.writeHead(authorized ? 200 : 401, { "content-type": "application/json" });
   res.end(
     JSON.stringify(

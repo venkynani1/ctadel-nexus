@@ -51,15 +51,13 @@ export const MODULES: ModuleDef[] = [
   {
     area: "trainer_evaluation",
     name: "Trainer Evaluation",
-    href: "/m/trainer-evaluation",
-    phase: 3,
+    href: "/trainer-evaluation",
     summary: "Fills the Hexaware External Trainer Evaluation Form as an editable Word document.",
   },
   {
     area: "training_feedback",
     name: "Training Feedback",
-    href: "/m/training-feedback",
-    phase: 3,
+    href: "/training-feedback",
     summary: "Builds the training feedback report from a selected batch or from manual entry.",
   },
   {
@@ -72,8 +70,7 @@ export const MODULES: ModuleDef[] = [
   {
     area: "master_data",
     name: "Master Data Management",
-    href: "/m/master-data",
-    phase: 4,
+    href: "/master-data",
     summary: "Uploads workbooks, previews every change and keeps earlier versions.",
   },
   {

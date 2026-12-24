@@ -38,6 +38,8 @@ const SENTENCES: Record<string, string> = {
   ai_disconnected: "disconnected the AI provider",
   enquiry_marked_sent: "marked a vendor email as sent",
   enquiry_sent_undone: "changed a sent vendor email back to a draft",
+  ai_comments: "tidied participant comments with AI",
+  workbook_imported: "imported the Metrics workbook",
   vendor_import: "imported vendors from Excel",
   vendor_export: "exported the vendor list",
   login_failed: "could not sign in",

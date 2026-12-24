@@ -20,8 +20,8 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 const QUICK_ACTIONS: { area: Area; label: string; href?: string }[] = [
   { area: "vendor_enquiry", label: "Create vendor enquiry", href: "/vendor-enquiry/new" },
-  { area: "trainer_evaluation", label: "Evaluate a trainer" },
-  { area: "training_feedback", label: "Create feedback report" },
+  { area: "trainer_evaluation", label: "Evaluate a trainer", href: "/trainer-evaluation/new" },
+  { area: "training_feedback", label: "Create feedback report", href: "/training-feedback/smart" },
   { area: "training_reports", label: "Generate monthly report" },
 ];
 
@@ -105,6 +105,10 @@ export default async function DashboardPage({ searchParams }: Props) {
           doubtful dates and {training.undated === 1 ? "is" : "are"} not counted in the yearly
           figures or charts.
         </p>
+      )}
+
+      {hasTraining && (
+        <p className="mb-5 text-muted">Training figures come from the CTaDel Metrics workbook.</p>
       )}
 
       <div className="grid gap-5 lg:grid-cols-2">
