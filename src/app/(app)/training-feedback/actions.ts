@@ -27,7 +27,10 @@ export async function tidyComments(
       (tx) =>
         tx`select write_audit('ai_comments', 'training_feedback', null, ${tx.json({ model: connection.model })})`,
     );
-    if (!comments.length) return { error: "The AI found no usable comments in this text." };
+    if (!comments.length)
+      return {
+        error: "This text has only empty answers, such as NA. Write or paste a comment first.",
+      };
     return { comments: comments.map((c) => c.replace(/\s+/g, " ")).join("\n") };
   } catch (cause) {
     if (cause instanceof AiError) return { error: cause.message };

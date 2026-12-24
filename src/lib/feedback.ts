@@ -72,32 +72,86 @@ export const manualForm = reportForm
     message: "The end date is before the start date.",
   });
 
-const AREAS = [
-  ["score_trainer", "the trainer's delivery"],
-  ["score_material", "the training design and methodology"],
-  ["score_admin", "the training administration"],
-] as const;
-const outOf5 = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+type Level = "excellent" | "good" | "fair" | "low";
+const levelOf = (v: number): Level =>
+  v >= 4.5 ? "excellent" : v >= 4 ? "good" : v >= 3 ? "fair" : "low";
 
-/** Comment lines that only say what the ratings say. Nobody's words are made up. */
+/** What a rating of each level says, in the participants' view. Each has wordings to choose from. */
+const WORDS: Record<
+  "score_overall" | "score_trainer" | "score_material" | "score_admin",
+  Record<Level, string[]>
+> = {
+  score_overall: {
+    excellent: [
+      "Overall, participants found the training excellent.",
+      "Participants were very satisfied with the training as a whole.",
+      "Overall, the training was very well received by the participants.",
+    ],
+    good: [
+      "Overall, participants found the training good.",
+      "Participants were satisfied with the training as a whole.",
+      "Overall, the training was well received by the participants.",
+    ],
+    fair: ["Overall, participants found the training satisfactory."],
+    low: ["Overall, the training did not meet the participants' expectations."],
+  },
+  score_trainer: {
+    excellent: [
+      "The trainer's delivery was excellent.",
+      "Participants were very happy with the way the trainer delivered the sessions.",
+      "Participants thought very highly of the trainer's delivery.",
+    ],
+    good: [
+      "The trainer's delivery was good.",
+      "Participants were happy with the way the trainer delivered the sessions.",
+      "Participants liked the trainer's delivery.",
+    ],
+    fair: ["The trainer's delivery was satisfactory, with room to improve."],
+    low: ["Participants expected better delivery from the trainer."],
+  },
+  score_material: {
+    excellent: [
+      "The training design and methodology were excellent.",
+      "Participants were very happy with how the training was designed.",
+      "Participants thought very highly of the training design and methodology.",
+    ],
+    good: [
+      "The training design and methodology were good.",
+      "Participants were happy with how the training was designed.",
+      "Participants liked the training design and methodology.",
+    ],
+    fair: ["The training design and methodology were satisfactory, with room to improve."],
+    low: ["Participants expected a better training design and methodology."],
+  },
+  score_admin: {
+    excellent: [
+      "The training was very well organised.",
+      "Participants were very happy with the training administration.",
+      "The training administration was excellent.",
+    ],
+    good: [
+      "The training was well organised.",
+      "Participants were happy with the training administration.",
+      "The training administration was good.",
+    ],
+    fair: ["The training administration was satisfactory, with room to improve."],
+    low: ["Participants expected better training administration."],
+  },
+};
+
+/**
+ * Comments from the participants' point of view that say no more than the ratings do. Details and
+ * quotes are never made up, because readers take this box as what participants really said.
+ */
 export function commentsFromRatings(f: FeedbackFields): string[] {
-  const areas = AREAS.flatMap(([key, name]) => {
-    const value = f[key];
-    return value === null ? [] : [{ name, value }];
-  }).sort((a, b) => b.value - a.value);
-  const best = areas[0];
-  const lowest = areas.at(-1);
-  const lines: string[] = [];
-  if (f.score_overall !== null)
-    lines.push(`Participants rated the training ${outOf5(f.score_overall)} out of 5 overall.`);
-  if (areas.length === 3 && best.value === lowest!.value)
-    lines.push(
-      `The trainer's delivery, the training design and the administration were each rated ${outOf5(best.value)} out of 5.`,
-    );
-  else
-    for (const { name, value } of areas)
-      lines.push(`Participants rated ${name} ${outOf5(value)} out of 5.`);
-  if (lowest && lowest.value < 4)
-    lines.push(`Area to improve: ${lowest.name}, which has the lowest rating.`);
-  return lines;
+  // The same training always reads the same, while different trainings vary.
+  const pick = [...f.course_title].reduce((n, c) => n + c.codePointAt(0)!, 0);
+  return (["score_overall", "score_trainer", "score_material", "score_admin"] as const).flatMap(
+    (key, i) => {
+      const value = f[key];
+      if (value === null) return [];
+      const options = WORDS[key][levelOf(value)];
+      return [options[(pick + i) % options.length]];
+    },
+  );
 }

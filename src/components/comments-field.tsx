@@ -21,7 +21,7 @@ export function CommentsField({ aiReady, initial = "" }: { aiReady: boolean; ini
         onChange={(e) => setValue(e.target.value)}
         hint={
           initial
-            ? "One comment on each line. These come from the ratings. Change them, or paste what participants wrote."
+            ? "One comment on each line. These are written from the ratings. Change them, or paste what participants wrote."
             : "One comment on each line."
         }
       />
@@ -32,7 +32,7 @@ export function CommentsField({ aiReady, initial = "" }: { aiReady: boolean; ini
       )}
       {original !== null && !busy && (
         <p role="status" className="rounded-lg bg-warn-tint px-3 py-2 text-warn">
-          Compare these with the originals before you generate the report.
+          Compare these with the originals before you download the report.
         </p>
       )}
       {aiReady && (
@@ -51,7 +51,7 @@ export function CommentsField({ aiReady, initial = "" }: { aiReady: boolean; ini
               })
             }
           >
-            {busy ? "Tidying…" : "Tidy with AI"}
+            {busy ? "Improving…" : "Improve with AI"}
           </Button>
           {original !== null && !busy && (
             <Button

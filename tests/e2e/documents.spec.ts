@@ -111,13 +111,16 @@ test("a feedback report starts from the ratings and takes comments", async () =>
   await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("link", { name: `Java ${run} - Batch 1` }).click();
   const comments = page.getByLabel("Comments");
-  await expect(comments).toHaveValue(/^Participants rated the training 4\.8 out of 5 overall\./);
+  await expect(comments).toHaveValue(
+    /training.*\n.*trainer.*\n.*design.*\n.*(organised|administration)/,
+  );
+  const first = (await comments.inputValue()).split("\n")[0];
   await comments.fill(`${await comments.inputValue()}\nLoved the labs`);
   await page.getByLabel("Prepared by").fill("Asha Rao");
   const word = await download("Download Word");
   expect(word.name).toBe(`Java ${run} - Batch 1_FeedbackForm.docx`);
   expect(wordText(word.data)).toContain("Loved the labs");
-  expect(wordText(word.data)).toContain("Participants rated the training 4.8 out of 5 overall.");
+  expect(wordText(word.data)).toContain(first);
   const pdf = await download("Download PDF");
   expect(pdf.data.subarray(0, 5).toString()).toBe("%PDF-");
   await comments.fill("line\n".repeat(80));
@@ -137,7 +140,7 @@ test("a training that is not in the workbook is typed in, and AI tidies its comm
   await page.getByLabel("Training Design and Methodology").fill("4.5");
   await page.getByLabel("Trainer Delivery").fill("5");
   await page.getByLabel("Comments").fill("labs usefull\nmore time 4 questions");
-  await page.getByRole("button", { name: "Tidy with AI" }).click();
+  await page.getByRole("button", { name: "Improve with AI" }).click();
   await expect(page.getByLabel("Comments")).toHaveValue(/The labs were useful\./);
   const text = wordText((await download("Download Word")).data);
   expect(text).toContain("More time for questions would help.");

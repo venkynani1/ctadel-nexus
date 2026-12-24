@@ -167,20 +167,15 @@ describe("feedback form", () => {
     expect(averageScore(v)).toBeNull();
     expect(averageScore({ score_admin: 4, score_material: 4.5, score_trainer: 5 })).toBe(4.5);
   });
-  it("writes comments that only repeat the ratings", () => {
-    const none = manualForm.parse(form);
+  it("writes comments that say what the ratings say", () => {
+    const none = { ...manualForm.parse(form), course_title: "" };
     expect(commentsFromRatings(none)).toEqual([]);
-    const rated = { ...none, score_overall: 4.4, score_admin: 4.75, score_trainer: 5 };
-    expect(commentsFromRatings({ ...rated, score_material: 3.5 })).toEqual([
-      "Participants rated the training 4.4 out of 5 overall.",
-      "Participants rated the trainer's delivery 5.0 out of 5.",
-      "Participants rated the training administration 4.75 out of 5.",
-      "Participants rated the training design and methodology 3.5 out of 5.",
-      "Area to improve: the training design and methodology, which has the lowest rating.",
-    ]);
-    const level = { ...none, score_admin: 4.8, score_material: 4.8, score_trainer: 4.8 };
-    expect(commentsFromRatings(level)).toEqual([
-      "The trainer's delivery, the training design and the administration were each rated 4.8 out of 5.",
+    const rated = { ...none, score_overall: 4.5, score_trainer: 4, score_material: 3.5 };
+    expect(commentsFromRatings({ ...rated, score_admin: 2 })).toEqual([
+      "Overall, participants found the training excellent.",
+      "Participants were happy with the way the trainer delivered the sessions.",
+      "The training design and methodology were satisfactory, with room to improve.",
+      "Participants expected better training administration.",
     ]);
   });
   it("refuses impossible values", () => {
