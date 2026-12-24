@@ -26,7 +26,7 @@ test("pages need a sign-in, and a wrong password says nothing about the account"
     "/dashboard",
     "/administration",
     "/settings",
-    "/vendors",
+    "/training-reports",
     "/vendor-enquiry",
   ]) {
     await page.goto(path);
@@ -63,23 +63,31 @@ test("a user's whole life: created, restricted, given access, deactivated", asyn
   await expect(viewer).toHaveURL(/dashboard/);
 
   const menu = viewer.getByRole("navigation", { name: "Main" });
-  await expect(menu.getByRole("link", { name: /Vendor Database/ })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Training Reports" })).toBeVisible();
   await expect(menu.getByRole("link", { name: "Administration" })).toHaveCount(0);
   for (const path of [
     "/administration",
     "/administration/audit",
-    "/integrations",
-    "/integrations/microsoft",
-    "/integrations/sharepoint/files",
-    "/integrations/storage",
-    "/training-feedback/forms/link",
+    "/administration/ai",
+    "/training-reports/settings",
+    "/training-feedback/new",
+    "/trainer-evaluation",
+    "/master-data/attendance",
     "/vendor-enquiry",
-    "/vendors/new",
-    "/vendors/import",
   ]) {
     await viewer.goto(path);
     await expect(viewer).toHaveURL(/no-access/);
   }
+
+  for (const [path, status] of [
+    ["/training-reports/file", 200],
+    ["/training-feedback/file", 403],
+    ["/trainer-evaluation/file", 403],
+  ] as const) {
+    const form = { month: "10", year: "2026", format: "excel" };
+    expect((await viewer.request.post(path, { form })).status()).toBe(status);
+  }
+  expect((await viewer.request.get("/administration/audit/export")).status()).toBe(403);
 
   await admin.goto("/administration");
   await admin
@@ -87,13 +95,13 @@ test("a user's whole life: created, restricted, given access, deactivated", asyn
     .getByRole("link")
     .click();
   await expect(admin).toHaveURL(/users/);
-  await admin.getByLabel("Integrations: view").selectOption("allow");
+  await admin.getByLabel("Vendor Enquiry: view").selectOption("allow");
   await admin.getByRole("button", { name: "Save permissions" }).click();
   await expect(admin.getByText("Permissions saved.")).toBeVisible();
-  await expect(admin.getByLabel("Integrations: view")).toHaveValue("allow");
-  await viewer.goto("/integrations");
-  await expect(viewer.getByRole("heading", { name: "Integrations" })).toBeVisible();
-  await expect(viewer.getByRole("link", { name: /^Set up/ })).toHaveCount(0);
+  await expect(admin.getByLabel("Vendor Enquiry: view")).toHaveValue("allow");
+  await viewer.goto("/vendor-enquiry");
+  await expect(viewer.getByRole("heading", { name: "Vendor Enquiry" })).toBeVisible();
+  await expect(viewer.getByRole("link", { name: "New requirement" })).toHaveCount(0);
 
   await admin.getByLabel("Status").selectOption("false");
   await admin.getByRole("button", { name: "Save user" }).click();
@@ -124,7 +132,7 @@ test("the last Super Admin cannot be demoted, and role changes are kept", async 
   await expect(page.getByText("At least one active Super Admin is required.")).toBeVisible();
 
   await page.goto("/administration/roles");
-  const box = page.getByLabel("Viewer, Vendor Database: export");
+  const box = page.getByLabel("Viewer, Master Data: view");
   const before = await box.isChecked();
   await box.setChecked(!before);
   await page.getByRole("button", { name: "Save role" }).last().click();

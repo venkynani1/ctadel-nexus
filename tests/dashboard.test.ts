@@ -19,9 +19,7 @@ describe("monthly activity", () => {
         ('Typing error in the year', '2098-06-01', '2004-06-02', 'suspect', 'scheduled')) v (t, s, e, q, k)`;
       const f = await trainingFigures(tx, 2098, "2098-12-31");
       expect(f.months.map((m) => m.value)).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-      expect(f.completed).toBe(1);
-      expect(f.scheduled).toBe(0);
-      expect(f.undated).toBeGreaterThanOrEqual(1);
+      expect(f.totals).toMatchObject({ total: 1, completed: 1, scheduled: 0 });
       expect(f.years).toContain(2097);
     }));
 });

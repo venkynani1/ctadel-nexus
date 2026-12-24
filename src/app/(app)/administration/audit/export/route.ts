@@ -3,7 +3,7 @@ import { auditActor, auditFilters, describeAudit, readAudit } from "@/lib/audit"
 import { can, getCurrentUser } from "@/lib/auth";
 import { today } from "@/lib/dates";
 import { withUser } from "@/lib/db";
-import { CONTENT_TYPES, download } from "@/lib/documents/store";
+import { download } from "@/lib/documents/store";
 import { formatDateTime } from "@/lib/utils";
 
 /** Enough for months of work. Narrow the dates to go further back. */
@@ -43,5 +43,5 @@ export async function GET(request: Request) {
     stickyRowsCount: 1,
     columns: [24, 36, 100].map((width) => ({ width })),
   }).toBuffer();
-  return download(`CTaDel_Audit_Log_${today()}.xlsx`, CONTENT_TYPES.xlsx, file);
+  return download({ name: `CTaDel_Audit_Log_${today()}.xlsx`, data: file });
 }

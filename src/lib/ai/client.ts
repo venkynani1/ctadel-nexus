@@ -19,11 +19,17 @@ const TIMEOUT = 90_000;
 /** One request whose answer must match the schema. */
 export async function askForObject<T extends z.ZodType>(
   connection: AiConnection,
-  { system, input, schema, name }: { system: string; input: AiInput; schema: T; name: string },
+  {
+    system,
+    input,
+    schema,
+    name,
+    timeout = TIMEOUT,
+  }: { system: string; input: AiInput; schema: T; name: string; timeout?: number },
 ): Promise<z.infer<T>> {
   return connection.provider === "anthropic"
-    ? askAnthropic(connection, system, input, schema)
-    : askCompatible(connection, system, input, schema, name);
+    ? askAnthropic(connection, system, input, schema, timeout)
+    : askCompatible(connection, system, input, schema, name, timeout);
 }
 
 async function askAnthropic<T extends z.ZodType>(
@@ -31,6 +37,7 @@ async function askAnthropic<T extends z.ZodType>(
   system: string,
   input: AiInput,
   schema: T,
+  timeout: number,
 ): Promise<z.infer<T>> {
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   if (input.pdf)
@@ -46,7 +53,7 @@ async function askAnthropic<T extends z.ZodType>(
   content.push({ type: "text", text: input.text ?? "Extract the details from the attached file." });
 
   try {
-    const client = new Anthropic({ apiKey, timeout: TIMEOUT, maxRetries: 1 });
+    const client = new Anthropic({ apiKey, timeout, maxRetries: 1 });
     // Haiku has no server-side fallback model.
     const fallback = model.includes("haiku")
       ? {}
@@ -91,6 +98,7 @@ async function askCompatible<T extends z.ZodType>(
   input: AiInput,
   schema: T,
   name: string,
+  timeout: number,
 ): Promise<z.infer<T>> {
   if (input.pdf)
     throw new AiError(
@@ -102,7 +110,7 @@ async function askCompatible<T extends z.ZodType>(
     response = await fetch(`${baseUrl!.replace(/\/+$/, "")}/chat/completions`, {
       method: "POST",
       redirect: "error", // Never carry the key to another address.
-      signal: AbortSignal.timeout(TIMEOUT),
+      signal: AbortSignal.timeout(timeout),
       headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
         model,

@@ -1,6 +1,7 @@
 import "server-only";
 import fontkit from "@pdf-lib/fontkit";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { DocumentError } from "../documents/error";
 import { fill, templateFile } from "../documents/template";
 import {
   COLUMN_KEYS,
@@ -152,11 +153,7 @@ const chunks = <T>(items: T[], size: number) =>
 const combined = (t: Group | { ongoing: number; scheduled: number }) => t.ongoing + t.scheduled;
 const some = (n: number) => (n ? String(n) : "");
 
-export async function reportDeck(
-  facts: ReportFacts,
-  logos: Logos,
-  remark: string,
-): Promise<Buffer> {
+export async function reportDeck(facts: ReportFacts, logos: Logos): Promise<Buffer> {
   const { report } = facts;
   const problems = reconcile(report);
   if (problems.length) throw new Error(`Totals do not agree: ${problems.join(" ")}`);
@@ -170,7 +167,7 @@ export async function reportDeck(
       { report: `${annual ? "Annual" : "Monthly"} Training Report`, period: period.label },
       parts,
     ),
-    ...overview(facts, parts, measure, remark),
+    ...overview(facts, parts),
   ];
   const content = (eyebrow: string, title: string, note: string) =>
     new Slide(3, { eyebrow, title: `${title} — ${period.short}`, note }, parts);
@@ -188,7 +185,7 @@ export async function reportDeck(
 }
 type Content = (eyebrow: string, title: string, note: string) => Slide;
 
-function overview(facts: ReportFacts, parts: Parts, measure: Measure, remark: string): Slide[] {
+function overview(facts: ReportFacts, parts: Parts): Slide[] {
   const { report } = facts;
   const { totals, period } = report;
   const carried = report.continuing.length;
@@ -197,12 +194,9 @@ function overview(facts: ReportFacts, parts: Parts, measure: Measure, remark: st
     : "";
   const note = `${basisLine(report)}.${carried ? ` ${carried} more began earlier and still ran.` : ""}${split} ${sourceLine(facts)}.`;
   const widths = [1_881_561, 2_060_859, 1_665_625, 3_133_634, 1_431_340, 1_130_335];
-  const remarkHeight = remark
-    ? 60_000 + 182_880 * lineCount(measure, remark, 12, WIDTH - 182_880, true)
-    : 0;
   const y = 2_670_048;
   const groups = report.categories.length ? report.categories : [];
-  return (groups.length ? chunks(groups, 9) : [[]]).map((page, n, pages) => {
+  return (groups.length ? chunks(groups, 9) : [[]]).map((page, n) => {
     const slide = new Slide(
       2,
       {
@@ -217,7 +211,7 @@ function overview(facts: ReportFacts, parts: Parts, measure: Measure, remark: st
       },
       parts,
     );
-    const height = Math.min(638_249, (BOTTOM - remarkHeight - y) / (page.length + 1));
+    const height = Math.min(638_249, (BOTTOM - y) / (page.length + 1));
     slide.table(547_270, y, widths, [
       {
         kind: "overviewHead",
@@ -237,12 +231,6 @@ function overview(facts: ReportFacts, parts: Parts, measure: Measure, remark: st
         cells: [g.name, ...[g.total, g.completed, combined(g), g.wip, g.cancelled].map(some)],
       })),
     ]);
-    if (remark && n === pages.length - 1)
-      slide.place(
-        "Remark",
-        { x: LEFT, y: BOTTOM - remarkHeight + 30_000, w: WIDTH, h: remarkHeight - 30_000 },
-        { text: remark },
-      );
     return slide;
   });
 }
@@ -279,7 +267,7 @@ function accountCards(
       const height = lines * COURSE.line + COURSE.pad;
       if (used + height > room) {
         if (!courses.length)
-          throw new DeckError(`The training name "${g.label}" is too long for a slide.`);
+          throw new DocumentError(`The training name "${g.label}" is too long for a slide.`);
         close();
       }
       courses.push({ label: g.label, column: g.column, height });
@@ -315,7 +303,7 @@ function accountCards(
       const inner = nameWidth - 182_880;
       const size = [16, 14, 12, 11].find((s) => measure(card.name, s, true) <= inner) ?? 11;
       if (lineCount(measure, card.name, size, inner, true) > 2)
-        throw new DeckError(`The account name "${card.name}" is too long for a slide.`);
+        throw new DocumentError(`The account name "${card.name}" is too long for a slide.`);
       slide.place(
         "Account",
         { x: nameX, y: y + 87_492, w: nameWidth, h: 420_000 },
@@ -585,9 +573,6 @@ function participants({ participation: list = [] }: ReportFacts, content: Conten
   );
   return [slide];
 }
-
-/** Something in the data that cannot fit, worded for the person making the report. */
-export class DeckError extends Error {}
 
 async function assemble(slides: Slide[], facts: ReportFacts) {
   const files = unzipSync(new Uint8Array(await templateFile("training-report.pptx")));

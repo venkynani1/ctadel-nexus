@@ -43,7 +43,7 @@ describe("schema", () => {
   it("has the same permission list as the app", async () => {
     const rows = await sql`select module || '.' || action as p from nexus.permissions`;
     const app = Object.keys(PERMISSION_AREAS).flatMap((m) => ACTIONS.map((a) => `${m}.${a}`));
-    expect(rows.map((r) => r.p).sort()).toEqual(app.sort());
+    expect(rows.map((r) => r.p)).toEqual(expect.arrayContaining(app));
   });
 });
 

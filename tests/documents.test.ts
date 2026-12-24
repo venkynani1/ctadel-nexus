@@ -1,16 +1,17 @@
 import { strFromU8, unzipSync } from "fflate";
 import { afterAll, describe, expect, it } from "vitest";
 import { dateRange } from "@/lib/dates";
-import { feedbackFigures } from "@/lib/dashboard";
-import { evaluationDocx, type EvaluationData } from "@/lib/documents/evaluation";
+import { feedbackTrend } from "@/lib/dashboard";
+import { evaluationDocx } from "@/lib/documents/evaluation";
 import { feedbackDocuments, score, type FeedbackData } from "@/lib/documents/feedback";
-import { storeDocument } from "@/lib/documents/store";
 import { fileName, templateFile } from "@/lib/documents/template";
-import { manualForm, missingFields, splitComments } from "@/lib/feedback";
+import { readEvaluation, type EvaluationData } from "@/lib/evaluation";
+import { averageScore, commentsFromRatings, manualForm, splitComments } from "@/lib/feedback";
+import { ratedTrainings } from "@/lib/ratings";
 import { applyImport, planImport } from "@/lib/workbook-import";
 import { parseMetricsWorkbook } from "@/lib/metrics-workbook";
 import { readSource } from "@/lib/source-file";
-import { actAs, actAsOwner, addUser, inTransaction, refused, sql } from "./db";
+import { actAs, actAsOwner, addUser, inTransaction, sql } from "./db";
 import { metricsWorkbook, type Course } from "./metrics-fixture";
 
 afterAll(() => sql.end());
@@ -160,11 +161,27 @@ describe("feedback form", () => {
     score_trainer: "",
     score_overall: "",
   };
-  it("keeps blanks blank and names each gap", () => {
+  it("keeps blanks blank, and averages only three known scores", () => {
     const v = manualForm.parse(form);
     expect(v.participants).toBeNull();
-    expect(missingFields(v)).toHaveLength(8);
-    expect(missingFields({ ...v, participants: 0 })).not.toContain("participants");
+    expect(averageScore(v)).toBeNull();
+    expect(averageScore({ score_admin: 4, score_material: 4.5, score_trainer: 5 })).toBe(4.5);
+  });
+  it("writes comments that only repeat the ratings", () => {
+    const none = manualForm.parse(form);
+    expect(commentsFromRatings(none)).toEqual([]);
+    const rated = { ...none, score_overall: 4.4, score_admin: 4.75, score_trainer: 5 };
+    expect(commentsFromRatings({ ...rated, score_material: 3.5 })).toEqual([
+      "Participants rated the training 4.4 out of 5 overall.",
+      "Participants rated the trainer's delivery 5.0 out of 5.",
+      "Participants rated the training administration 4.75 out of 5.",
+      "Participants rated the training design and methodology 3.5 out of 5.",
+      "Area to improve: the training design and methodology, which has the lowest rating.",
+    ]);
+    const level = { ...none, score_admin: 4.8, score_material: 4.8, score_trainer: 4.8 };
+    expect(commentsFromRatings(level)).toEqual([
+      "The trainer's delivery, the training design and the administration were each rated 4.8 out of 5.",
+    ]);
   });
   it("refuses impossible values", () => {
     for (const bad of [
@@ -281,52 +298,44 @@ describe("Metrics workbook", () => {
       expect(await mine()).toHaveLength(5);
     }));
 
-  it("a stored file follows its document's permissions, and cannot be changed", () =>
+  it("lists only trainings with a rating, and averages them by month", () =>
     inTransaction(async (tx) => {
-      const admin = await addUser(tx, "admin");
-      const viewer = await addUser(tx, "viewer");
-      await actAs(tx, admin);
-      const file = { name: "a.docx", data: Buffer.from("x") };
-      for (const kind of ["trainer_evaluation", "training_feedback"] as const)
-        await storeDocument(tx, file, { kind, course_title: `T ${admin}`, created_by: admin });
-      const visible =
-        () => tx`select d.kind from documents d join stored_files f on f.path = d.storage_path
-                               where d.course_title = ${`T ${admin}`} order by 1`;
-      expect((await visible()).map((r) => r.kind)).toEqual([
-        "trainer_evaluation",
-        "training_feedback",
-      ]);
-      expect(await refused(tx, (sp) => sp`update stored_files set data = 'y'`)).toMatch(
-        /permission/,
-      );
-      expect(
-        await refused(
-          tx,
-          (sp) =>
-            sp`insert into workbook_versions (workbook_id, version_no, file_name, storage_path, sha256, size_bytes) select id, 9999, 'x', 'x', 'x', 1 from master_workbooks limit 1`,
-        ),
-      ).toMatch(/row-level/);
-      await actAs(tx, viewer);
-      expect((await visible()).map((r) => r.kind)).toEqual(["training_feedback"]);
-      expect(
-        await refused(tx, (sp) =>
-          storeDocument(sp, file, {
-            kind: "training_feedback",
-            course_title: "x",
-            created_by: viewer,
-          }),
-        ),
-      ).toMatch(/row-level/);
+      const day = { start_date: "2031-05-01", end_date: "2031-05-02", date_quality: "exact" };
+      await tx`insert into training_batches ${tx([
+        { ...day, course_title: "Okapi A", overall_rating: 4, source: "ctadel_metrics" },
+        { ...day, course_title: "Okapi B", overall_rating: 5, source: "ctadel_metrics" },
+        { ...day, course_title: "Okapi C", overall_rating: null, source: "ctadel_metrics" },
+      ])}`;
+      const rated = await ratedTrainings(tx, { like: "%okapi%", limit: 9 });
+      expect(rated.map((r) => r.course_title)).toEqual(["Okapi A", "Okapi B"]);
+      expect((await feedbackTrend(tx, 2031))[4].value).toBe(4.5);
     }));
+});
 
-  it("the score trend counts a batch once, even after its report is made", () =>
-    inTransaction(async (tx) => {
-      const [b] =
-        await tx`insert into training_batches (course_title, start_date, end_date, date_quality, overall_rating)
-                           values ('T', '2031-05-01', '2031-05-02', 'exact', 4) returning id`;
-      await tx`insert into training_feedback (batch_id, entry_mode, course_title, end_date, score_overall, prepared_by, prepared_on)
-               values (${b.id}, 'smart', 'T', '2031-05-02', 4, 'x', '2031-05-02'),
-                      (null, 'manual', 'U', '2031-05-03', 5, 'x', '2031-05-03')`;
-      expect((await feedbackFigures(tx, 2031)).trend[4].value).toBe(4.5);
+describe("evaluation form", () => {
+  const typed = {
+    course: "Kafka",
+    vendor: "V",
+    trainer: "T",
+    evaluatedOn: "2026-12-24",
+    mode: "over_phone",
+    overseas: "",
+    available: "yes",
+    decision: "",
+    evaluator_1_name: "Asha",
+    evaluator_1_email: "asha@example.test",
+    ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`rating_${i + 1}`, ""])),
+  };
+  it("reads what was typed and leaves the rest blank", () =>
+    expect(readEvaluation(typed)).toMatchObject({
+      data: { available: true, overseas: null, decision: null, evaluators: [{ name: "Asha" }] },
     }));
+  it("asks for what is missing", () => {
+    expect(readEvaluation({ ...typed, decision: "hold" })).toEqual({
+      error: "Give a reason for Hold and re-evaluate.",
+    });
+    expect(readEvaluation({ ...typed, evaluator_2_name: "Ben" })).toEqual({
+      error: "Enter a valid email for evaluator 2.",
+    });
+  });
 });

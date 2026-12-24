@@ -48,6 +48,8 @@ export const AUDIT_AREAS: Record<string, { label: string; entities: string[] }> 
     entities: [
       "trainer_evaluations",
       "training_feedback",
+      "training_reports",
+      "trainer_evaluation",
       "feedback_responses",
       "report_runs",
       "documents",
@@ -68,7 +70,7 @@ export const AUDIT_AREAS: Record<string, { label: string; entities: string[] }> 
     ],
   },
   integrations: {
-    label: "Integrations and AI",
+    label: "AI provider",
     entities: [
       "integrations",
       "integration_credentials",
@@ -172,6 +174,7 @@ const show = (v: unknown) => (v === null || v === undefined ? "blank" : String(v
 /** One readable line for an audit entry, without the actor. */
 export function describeAudit({ action, entity, details, subject, label }: AuditEntry): string {
   if (action === "file_downloaded") return `downloaded ${label ?? "a file"}`;
+  if (action === "file_made") return `made ${show(details.name)}`;
   if (action === "workbook_imported" && label && "new" in details)
     return `imported ${label}: ${details.new} new, ${details.changed} changed, ${details.missing} missing`;
   if (action === "password_reset") return `reset the password of ${show(subject)}`;

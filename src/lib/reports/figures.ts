@@ -1,5 +1,3 @@
-import { keywords } from "../matching";
-
 /** The columns a status can count in, in the order the reports show them. */
 export const COLUMNS = {
   completed: "Completed",
@@ -40,14 +38,15 @@ export type ReportRow = {
   status: string | null;
   /** Where that status counts, or null when it is not counted. */
   column: Column | null;
+  /** Where the same training is already entered, such as "sheet 2026, row 16". */
+  repeats?: string | null;
 };
 export type CountedRow = ReportRow & {
   column: Column;
   /** Set when the training was completed after the period, so at its end it was still running. */
   ranOn: boolean;
 };
-export type Candidate = { row: ReportRow; reason: string };
-export type Pair = { first: CountedRow; second: CountedRow };
+export type Undated = { row: ReportRow; reason: string };
 export type Check = { name: string; message: string; rows: ReportRow[] };
 export type Totals = Record<Column, number> & { total: number };
 export type Group = Totals & { name: string };
@@ -63,8 +62,6 @@ export type Period = {
   /** "Oct 2026" or "2026". */
   short: string;
 };
-export type Choices = { add: string[]; leaveOut: string[]; note: string };
-export const NO_CHOICES: Choices = { add: [], leaveOut: [], note: "" };
 
 const LONG = [
   "January",
@@ -120,17 +117,11 @@ const stillRunningIn = (r: ReportRow, p: Period) =>
 
 const cameInDuring = (r: ReportRow, p: Period) =>
   r.receivedMonth !== null && r.receivedMonth >= p.from && r.receivedMonth <= p.to;
-/** The rows that can change a report of this period. */
-export const relevantRows = (rows: ReportRow[], p: Period) =>
-  rows.filter(
-    (r) => beganIn(r, p) || stillRunningIn(r, p) || cameInDuring(r, p) || candidateReason(r, p),
-  );
-
 /**
- * Why a training without usable dates may belong to this period. The app never assigns a date: a
- * person decides. A month name takes the first such month from the received month on.
+ * Why a training without usable dates may belong to this period. The app never assigns a date, so
+ * these are named and not counted. A month name takes the first such month from the received month on.
  */
-export function candidateReason(r: ReportRow, p: Period): string | null {
+export function undatedReason(r: ReportRow, p: Period): string | null {
   if (r.dateQuality === "exact") return null;
   const from = index(p.from);
   const to = index(p.to);
@@ -193,21 +184,6 @@ const categoryRank = (name: string) => {
   return i < 0 ? CATEGORY_ORDER.length : i;
 };
 
-/** Same start date, and one title holds the other's words. Two rows on one sheet need the same place. */
-function sameTraining(a: ReportRow, b: ReportRow) {
-  if (!a.start || a.start !== b.start) return false;
-  if (a.sheet === b.sheet)
-    return (
-      flat(a.title) === flat(b.title) &&
-      flat(a.account ?? a.location) === flat(b.account ?? b.location) &&
-      flat(a.trainer) === flat(b.trainer)
-    );
-  const [x, y] = [keywords(a.title), keywords(b.title)];
-  const [small, large] = x.size <= y.size ? [x, y] : [y, x];
-  // "AI in SDLC" is not the same as every longer title with those words.
-  return small.size * 2 >= large.size && small.size > 0 && [...small].every((w) => large.has(w));
-}
-
 export type Report = {
   period: Period;
   counted: CountedRow[];
@@ -218,60 +194,38 @@ export type Report = {
   continuing: ReportRow[];
   /** Began in the period, but the status is not one the report counts. */
   otherStatus: ReportRow[];
-  candidates: Candidate[];
-  duplicates: Pair[];
-  leftOut: ReportRow[];
+  /** Without usable dates, but may belong to the period. Never counted. */
+  undated: Undated[];
+  /** Entered twice in the workbook, so counted once. */
+  repeated: ReportRow[];
   received: { counted: Totals; other: number };
   checks: Check[];
 };
 
-/** Everything a report shows, from the source rows and the person's choices. */
+/** Everything a report shows, from the source rows. */
 export function buildReport(
   rows: ReportRow[],
   period: Period,
-  choices: Choices = NO_CHOICES,
   today = new Date().toISOString().slice(0, 10),
 ): Report {
-  const add = new Set(choices.add);
-  const drop = new Set(choices.leaveOut);
-  const candidates: Candidate[] = [];
+  const undated: Undated[] = [];
   const continuing: ReportRow[] = [];
   const otherStatus: ReportRow[] = [];
-  const leftOut: ReportRow[] = [];
-  const all: CountedRow[] = [];
-  for (const r of rows) {
-    const reason = candidateReason(r, period);
+  const counted: CountedRow[] = [];
+  const repeated = rows.filter((r) => r.repeats && beganIn(r, period));
+  const once = rows.filter((r) => !r.repeats);
+  for (const r of once) {
+    const reason = undatedReason(r, period);
     const began = beganIn(r, period);
     if (r.column && stillRunningIn(r, period)) continuing.push(r);
     if (!began && !reason) continue;
-    if (!r.column) {
-      otherStatus.push(r);
-      continue;
+    if (!r.column) otherStatus.push(r);
+    else if (reason) undated.push({ row: r, reason });
+    else {
+      const ranOn = r.column === "completed" && r.end! > period.to;
+      counted.push({ ...r, column: ranOn ? "ongoing" : r.column, ranOn });
     }
-    if (reason) candidates.push({ row: r, reason });
-    if (!began && !add.has(r.id)) continue;
-    const ranOn = began && r.column === "completed" && r.end! > period.to;
-    all.push({
-      ...r,
-      column: ranOn ? "ongoing" : r.column,
-      ranOn,
-    });
   }
-  const duplicates: Pair[] = [];
-  const byStart = new Map<string, CountedRow[]>();
-  for (const r of all) {
-    if (!r.start) continue;
-    for (const other of byStart.get(r.start) ?? [])
-      if (sameTraining(other, r)) duplicates.push({ first: other, second: r });
-    byStart.set(r.start, [...(byStart.get(r.start) ?? []), r]);
-  }
-  // Only the second of a listed pair can be left out, so nothing else can be hidden from a report.
-  const removable = new Set(duplicates.map((d) => d.second.id));
-  const counted = all.filter((r) => {
-    if (!drop.has(r.id) || !removable.has(r.id)) return true;
-    leftOut.push(r);
-    return false;
-  });
 
   const totals = totalsOf(counted);
   const categories = groupBy(counted, (r) => r.category ?? NO_CATEGORY).sort(
@@ -283,7 +237,7 @@ export function buildReport(
       b.total - a.total ||
       a.name.localeCompare(b.name),
   );
-  const cameIn = rows.filter((r) => cameInDuring(r, period));
+  const cameIn = once.filter((r) => cameInDuring(r, period));
   const report: Report = {
     period,
     counted,
@@ -292,49 +246,34 @@ export function buildReport(
     accounts,
     continuing,
     otherStatus,
-    candidates,
-    duplicates,
-    leftOut,
+    undated,
+    repeated,
     received: {
       counted: totalsOf(cameIn.filter((r): r is ReportRow & { column: Column } => !!r.column)),
       other: cameIn.filter((r) => !r.column).length,
     },
     checks: [],
   };
-  report.checks = check(report, add, today);
+  report.checks = check(report, today);
   return report;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function check(r: Report, add: Set<string>, today: string): Check[] {
+function check(r: Report, today: string): Check[] {
   const checks: Check[] = [];
   const warn = (name: string, rows: ReportRow[], message: string) => {
     if (rows.length) checks.push({ name, rows, message });
   };
-  const undecided = r.candidates.filter((c) => !add.has(c.row.id)).map((c) => c.row);
   warn(
     "Dates",
-    undecided,
-    `${plural(undecided.length, "training has", "trainings have")} no usable dates and may belong here. Not counted.`,
-  );
-  const chosen = r.candidates.filter((c) => add.has(c.row.id)).map((c) => c.row);
-  warn(
-    "Dates",
-    chosen,
-    `${plural(chosen.length, "training", "trainings")} without usable dates counted by choice.`,
-  );
-  const left = new Set(r.leftOut.map((x) => x.id));
-  const pairs = r.duplicates.filter((d) => !left.has(d.second.id));
-  warn(
-    "Duplicates",
-    pairs.map((d) => d.second),
-    `${plural(pairs.length, "training looks", "trainings look")} entered twice. Both rows are counted.`,
+    r.undated.map((u) => u.row),
+    `${plural(r.undated.length, "training has", "trainings have")} no usable dates and may belong here. Not counted.`,
   );
   warn(
     "Duplicates",
-    r.leftOut,
-    `${plural(r.leftOut.length, "repeated row", "repeated rows")} left out by choice.`,
+    r.repeated,
+    `${plural(r.repeated.length, "training is", "trainings are")} entered twice. Counted once, and the repeated row is left out.`,
   );
   warn(
     "Began earlier",
@@ -417,4 +356,16 @@ export function courseGroups<T extends { title: string; column: Column }>(rows: 
     column: list[0].column,
     count: list.length,
   }));
+}
+
+/** The month or year someone asked for. Without a usable choice, the current month. */
+export function readPeriod(asked: Record<string, unknown>, today: string): Period {
+  const [thisYear, thisMonth] = today.split("-").map(Number);
+  const year = Number(asked.year);
+  if (!Number.isInteger(year) || year < 2000 || year > 2100)
+    return monthPeriod(thisYear, thisMonth);
+  const month = Number(asked.month);
+  return Number.isInteger(month) && month >= 1 && month <= 12
+    ? monthPeriod(year, month)
+    : yearPeriod(year);
 }

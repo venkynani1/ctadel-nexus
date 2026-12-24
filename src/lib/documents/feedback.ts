@@ -2,6 +2,7 @@ import "server-only";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
 import { dateRange, shortDate } from "../dates";
+import { DocumentError } from "./error";
 import { fileName, fill, fillDocx, repeat, templateFile } from "./template";
 
 export type FeedbackData = {
@@ -18,9 +19,6 @@ export type FeedbackData = {
   preparedBy: string;
   preparedOn: string;
 };
-
-/** Something in the text that the form cannot hold, worded for the person filling it in. */
-export class DocumentError extends Error {}
 
 /** 5 becomes "5.0" and 4.75 stays "4.75". */
 export const score = (v: number | null) =>

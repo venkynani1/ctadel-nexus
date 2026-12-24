@@ -13,16 +13,16 @@ export function CommentsField({ aiReady, initial = "" }: { aiReady: boolean; ini
   return (
     <div className="space-y-2">
       <TextAreaField
-        label="Participant comments"
+        label="Comments"
         name="comments"
         rows={8}
         value={value}
         readOnly={busy}
         onChange={(e) => setValue(e.target.value)}
         hint={
-          aiReady
-            ? "One comment on each line. You can paste Microsoft Forms responses and let AI tidy them. They are sent to your AI provider."
-            : "One comment on each line. You can paste them from Microsoft Forms."
+          initial
+            ? "One comment on each line. These come from the ratings. Change them, or paste what participants wrote."
+            : "One comment on each line."
         }
       />
       {error && (

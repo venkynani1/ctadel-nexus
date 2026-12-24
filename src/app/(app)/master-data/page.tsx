@@ -10,7 +10,7 @@ import { formatDateTime } from "@/lib/utils";
 import { WORKBOOK_NAMES, type WorkbookKind } from "@/lib/workbook";
 import { restoreVersion, uploadWorkbook } from "./actions";
 
-export const metadata: Metadata = { title: "Master Data Management" };
+export const metadata: Metadata = { title: "Master Data" };
 
 const STATUS: Record<string, [string, "good" | "warn" | "neutral" | "bad"]> = {
   preview: ["Waiting for confirmation", "warn"],
@@ -44,7 +44,7 @@ export default async function MasterDataPage() {
   return (
     <>
       <PageHeader
-        title="Master Data Management"
+        title="Master Data"
         description="Upload the latest workbook, check what changes, then confirm."
       />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-2">
@@ -100,14 +100,17 @@ export default async function MasterDataPage() {
             <p className="mb-3 text-muted">
               These trainings are kept, but reports do not count them.
             </p>
-            <ul className="list-disc pl-5">
-              {missing.map((m, i) => (
-                <li key={i}>
-                  {m.course_title}{" "}
-                  <span className="text-muted">({WORKBOOK_NAMES[m.kind as WorkbookKind]})</span>
-                </li>
-              ))}
-            </ul>
+            <details>
+              <summary className="cursor-pointer text-accent">Show {missing.length}</summary>
+              <ul className="mt-2 list-disc pl-5">
+                {missing.map((m, i) => (
+                  <li key={i}>
+                    {m.course_title}{" "}
+                    <span className="text-muted">({WORKBOOK_NAMES[m.kind as WorkbookKind]})</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
           </Card>
         )}
         <Card className="min-w-0 lg:col-span-2">

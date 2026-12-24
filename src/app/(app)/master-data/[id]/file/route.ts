@@ -1,6 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { withUser } from "@/lib/db";
-import { CONTENT_TYPES, download } from "@/lib/documents/store";
+import { download } from "@/lib/documents/store";
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -18,5 +18,5 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
                join stored_files f on f.path = v.storage_path where v.id = ${id}`,
   );
   if (!file) return new Response("Not found.", { status: 404 });
-  return download(file.file_name, CONTENT_TYPES.xlsx, file.data);
+  return download({ name: file.file_name, data: file.data });
 }

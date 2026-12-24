@@ -6,7 +6,7 @@ import { Field, SelectField } from "./ui/form";
 export function EvaluationMode() {
   const [mode, setMode] = useState("over_phone");
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <>
       <SelectField
         label="Evaluation mode"
         name="mode"
@@ -17,11 +17,9 @@ export function EvaluationMode() {
         <option value="in_person">In Person</option>
         <option value="questionnaire">Questionnaire Used</option>
       </SelectField>
-      {mode === "questionnaire" ? (
-        <Field label="Questionnaire details (optional)" name="mode_details" maxLength={100} />
-      ) : (
-        <input type="hidden" name="mode_details" value="" />
+      {mode === "questionnaire" && (
+        <Field label="Questionnaire details (optional)" name="modeDetails" maxLength={100} />
       )}
-    </div>
+    </>
   );
 }

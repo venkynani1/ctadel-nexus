@@ -7,7 +7,7 @@ import { can, requirePermission } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { formatDateTime } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Vendor Enquiry AI" };
+export const metadata: Metadata = { title: "Vendor Enquiry" };
 const PAGE = 50;
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -21,17 +21,12 @@ export default async function EnquiriesPage({ searchParams }: Props) {
   const rows = await withUser(
     user.id,
     (tx) => tx`
-      select r.id, r.course_title, r.created_at, a.name as account, s.label as status, s.is_open,
-             count(x.id)::int as recipients,
-             count(x.marked_sent_at)::int as sent, count(x.replied_at)::int as replied
+      select r.id, r.course_title, r.created_at, a.name as account, s.label as status
       from training_requirements r
       left join accounts a on a.id = r.account_id
       left join training_statuses s on s.key = r.status_key
-      left join vendor_enquiries e on e.requirement_id = r.id
-      left join enquiry_recipients x on x.enquiry_id = e.id
       where r.archived_at is null and r.intake_source is not null
         and (${q} = '' or r.course_title ilike ${like} or a.name ilike ${like})
-      group by r.id, a.name, s.label, s.is_open
       order by r.created_at desc limit ${PAGE + 1} offset ${(page - 1) * PAGE}`,
   );
   const list = rows.slice(0, PAGE);
@@ -41,8 +36,8 @@ export default async function EnquiriesPage({ searchParams }: Props) {
   return (
     <>
       <PageHeader
-        title="Vendor Enquiry AI"
-        description="From a training requirement to vendor emails ready to send."
+        title="Vendor Enquiry"
+        description="Turn a training requirement into an email you can send to vendors."
       />
       <div className="mb-5 flex flex-wrap gap-2">
         <form className="flex min-w-64 flex-1 gap-2">
@@ -68,7 +63,7 @@ export default async function EnquiriesPage({ searchParams }: Props) {
           <EmptyState>
             {q
               ? "No requirement matches your search."
-              : "No requirements yet. Add the first one to draft vendor emails."}
+              : "No requirements yet. Add the first one to get its email."}
           </EmptyState>
         </Card>
       ) : (
@@ -80,7 +75,6 @@ export default async function EnquiriesPage({ searchParams }: Props) {
                 <th className="px-4 py-3">Course</th>
                 <th className="px-4 py-3">Account</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Vendor emails</th>
                 <th className="px-4 py-3">Added</th>
               </tr>
             </thead>
@@ -100,13 +94,6 @@ export default async function EnquiriesPage({ searchParams }: Props) {
                   </td>
                   <td className="px-4 py-3">
                     <Badge>{r.status ?? "No status"}</Badge>
-                  </td>
-                  <td className="px-4 py-3">
-                    {r.recipients === 0 ? (
-                      <span className="text-muted">None drafted</span>
-                    ) : (
-                      `${r.sent} of ${r.recipients} sent, ${r.replied} replied`
-                    )}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">{formatDateTime(r.created_at)}</td>
                 </tr>

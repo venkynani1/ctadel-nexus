@@ -8,24 +8,15 @@ import { requirePermission } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { databaseMessage } from "@/lib/form-error";
 import { lockWorkbook, openPreview, readWorkbook, refuse } from "@/lib/import-preview";
-import { sendCopiesLater } from "@/lib/microsoft/copies";
 import { FileError } from "@/lib/source-file";
 import { FILE_TOO_LARGE, MAX_FILE_BYTES, type FormState } from "@/lib/utils";
 import { WORKBOOK_NAMES, type WorkbookKind } from "@/lib/workbook";
 import { applyImport, parseWorkbook, planImport } from "@/lib/workbook-import";
 
 const uuid = z.uuid();
-async function preview(
-  userId: string,
-  kind: WorkbookKind,
-  name: string,
-  data: Buffer,
-  origin: "upload" | "sharepoint" | "onedrive" = "upload",
-) {
+async function preview(userId: string, kind: WorkbookKind, name: string, data: Buffer) {
   const parsed = await readWorkbook(kind, data);
-  return withUser(userId, (tx) =>
-    openPreview(tx, { kind, name, data, parsed }, { userId, origin }),
-  );
+  return withUser(userId, (tx) => openPreview(tx, { kind, name, data, parsed }, userId));
 }
 
 export async function uploadWorkbook(
@@ -112,7 +103,6 @@ export async function confirmImport(versionId: string): Promise<FormState> {
     );
     return { error: message };
   }
-  sendCopiesLater();
   revalidatePath("/", "layout");
   return { success: "Import finished." };
 }

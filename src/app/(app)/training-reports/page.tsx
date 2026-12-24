@@ -1,149 +1,154 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Downloads, type DocumentLink } from "@/components/downloads";
-import { listParams, PAGE, Pager } from "@/components/pager";
-import { Button } from "@/components/ui/button";
-import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/card";
-import { SelectField } from "@/components/ui/form";
-import { cellClass, ListTable, rowClass } from "@/components/ui/table";
-import { can, requirePermission } from "@/lib/auth";
+import { Suspense } from "react";
+import { DownloadForm } from "@/components/download-form";
+import { Figures } from "@/components/figures";
+import { PeriodPicker } from "@/components/period-picker";
+import { Card, EmptyState, PageHeader } from "@/components/ui/card";
+import { settleRepeats } from "@/lib/ai/find-repeats";
+import { can, requirePermission, type CurrentUser } from "@/lib/auth";
 import { today } from "@/lib/dates";
 import { withUser } from "@/lib/db";
-import { MONTH_NAMES, monthPeriod, type Totals } from "@/lib/reports/figures";
-import { reportSource, reportYears } from "@/lib/reports/source";
-import { formatDateTime } from "@/lib/utils";
+import {
+  buildReport,
+  COLUMNS,
+  MONTH_NAMES,
+  readPeriod,
+  type Period,
+  type Report,
+} from "@/lib/reports/figures";
+import { reportRows, reportSource, reportYears } from "@/lib/reports/source";
 
 export const metadata: Metadata = { title: "Training Reports" };
+export const maxDuration = 60;
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function ReportsPage({ searchParams }: Props) {
   const user = await requirePermission("training_reports", "view");
-  const { page, offset } = listParams(await searchParams);
-  const { source, years, runs } = await withUser(user.id, async (tx) => {
+  const period = readPeriod(await searchParams, today());
+  const { source, years } = await withUser(user.id, async (tx) => {
     const source = await reportSource(tx);
-    return {
-      source,
-      years: await reportYears(tx, source),
-      runs: await tx<
-        {
-          id: string;
-          year: number;
-          month: number | null;
-          created_at: Date;
-          person: string | null;
-          totals: Totals;
-          notes: number;
-          files: DocumentLink[] | null;
-        }[]
-      >`
-        select r.id, r.year, r.month, r.created_at, p.full_name as person, s.totals,
-               (select count(*)::int from report_discrepancies d where d.report_run_id = r.id) as notes,
-               (select json_agg(f order by f.kind) from (
-                  select distinct on (kind) kind, id, file_name, created_at from documents
-                  where report_run_id = r.id and archived_at is null
-                  order by kind, created_at desc) f) as files
-        from report_runs r join report_snapshots s on s.report_run_id = r.id
-        left join profiles p on p.id = r.created_by
-        where r.status = 'ready' order by r.created_at desc limit ${PAGE + 1} offset ${offset}`,
-    };
+    return { source, years: await reportYears(tx, source) };
   });
-  const [thisYear, thisMonth] = today().split("-").map(Number);
-  const choices = [...new Set([thisYear, ...years])].sort((a, b) => b - a);
-  const yearField = (
-    <SelectField label="Year" name="year" defaultValue={thisYear}>
-      {choices.map((y) => (
-        <option key={y}>{y}</option>
-      ))}
-    </SelectField>
-  );
   const manage = can(user, "master_data", "manage");
-
   return (
     <>
       <PageHeader
         title="Training Reports"
-        description="Monthly and annual reports in Excel and PowerPoint."
+        description="Choose a month or a year, then download the report."
       />
-      <p className="mb-5 text-muted">
-        {source.version
-          ? `Source: ${source.name} workbook, version ${source.version.no}, uploaded ${formatDateTime(source.version.uploadedAt)}.`
-          : `The ${source.name} workbook has not been uploaded yet, so there is nothing to report.`}{" "}
-        {manage && (
-          <Link
-            href={source.version ? "/training-reports/settings" : "/master-data"}
-            className="font-bold text-blue-600 hover:underline"
+      {source.version ? (
+        <>
+          <PeriodPicker
+            months={MONTH_NAMES}
+            years={[...new Set([period.year, Number(today().slice(0, 4)), ...years])].sort(
+              (a, b) => b - a,
+            )}
+            month={period.month}
+            year={period.year}
+          />
+          <Suspense
+            key={period.label}
+            fallback={
+              <Card>
+                <EmptyState>Counting the trainings…</EmptyState>
+              </Card>
+            }
           >
-            {source.version ? "Report settings" : "Upload it in Master Data"}
-          </Link>
-        )}
-      </p>
-      {source.version && can(user, "training_reports", "create") && (
-        <div className="mb-6 grid gap-5 lg:grid-cols-2">
-          <Card>
-            <CardTitle className="mb-4">Monthly report</CardTitle>
-            <form action="/training-reports/review" className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <SelectField label="Month" name="month" defaultValue={thisMonth}>
-                  {MONTH_NAMES.map((m, i) => (
-                    <option key={m} value={i + 1}>
-                      {m}
-                    </option>
-                  ))}
-                </SelectField>
-                {yearField}
-              </div>
-              <Button type="submit">Generate Report</Button>
-            </form>
-          </Card>
-          <Card>
-            <CardTitle className="mb-4">Annual report</CardTitle>
-            <form action="/training-reports/review" className="space-y-4">
-              {yearField}
-              <Button type="submit">Generate Annual Report</Button>
-            </form>
-          </Card>
-        </div>
-      )}
-      <h2 className="mb-3 text-lg font-bold text-navy-800">Reports made so far</h2>
-      {runs.length === 0 ? (
-        <Card>
-          <EmptyState>No reports yet.</EmptyState>
-        </Card>
+            <PeriodReport user={user} period={period} />
+          </Suspense>
+        </>
       ) : (
-        <ListTable caption="Reports made so far" head={["Report", "Trainings", "Made", "Files"]}>
-          {runs.slice(0, PAGE).map((r) => (
-            <tr key={r.id} className={rowClass}>
-              <td className={cellClass}>
-                <Link
-                  href={`/training-reports/review?${r.month ? `month=${r.month}&` : ""}year=${r.year}`}
-                  className="font-bold text-blue-600 hover:underline"
-                >
-                  {r.month ? monthPeriod(r.year, r.month).label : `Annual ${r.year}`}
-                </Link>
-              </td>
-              <td className={cellClass}>
-                {r.totals.total}, {r.totals.completed} completed
-                {r.notes > 0 && (
-                  <span className="block text-sm text-muted">
-                    {r.notes} {r.notes === 1 ? "check" : "checks"} noted
-                  </span>
-                )}
-              </td>
-              <td className={cellClass}>
-                {formatDateTime(r.created_at)}
-                <span className="block text-sm text-muted">{r.person}</span>
-              </td>
-              <td className={cellClass}>
-                <Downloads
-                  files={r.files ?? []}
-                  allowed={can(user, "training_reports", "export")}
-                />
-              </td>
-            </tr>
-          ))}
-        </ListTable>
+        <Card>
+          <EmptyState>
+            The {source.name} workbook has not been uploaded yet.{" "}
+            {manage && (
+              <Link href="/master-data" className="text-blue-600 hover:underline">
+                Upload it in Master Data
+              </Link>
+            )}
+          </EmptyState>
+        </Card>
       )}
-      <Pager path="/training-reports" q="" page={page} more={runs.length > PAGE} />
+      {manage && source.version && (
+        <p className="mt-5">
+          <Link href="/training-reports/settings" className="text-blue-600 hover:underline">
+            Report settings
+          </Link>
+        </p>
+      )}
     </>
   );
+}
+
+async function PeriodReport({ user, period }: { user: CurrentUser; period: Period }) {
+  await settleRepeats(user.id);
+  const report = await withUser(user.id, async (tx) =>
+    buildReport(await reportRows(tx, await reportSource(tx)), period, today()),
+  );
+  if (!report.counted.length)
+    return (
+      <Card>
+        <EmptyState>No training began in {period.label}.</EmptyState>
+      </Card>
+    );
+  const left = leftOut(report);
+  return (
+    <div className="space-y-5">
+      <Figures totals={report.totals} />
+      <Card className="relative overflow-x-auto p-0">
+        <table className="w-full min-w-xl text-left">
+          <caption className="sr-only">Trainings by category</caption>
+          <thead className="bg-navy-800 text-white">
+            <tr>
+              {["Category", "Total", ...Object.values(COLUMNS)].map((h) => (
+                <th key={h} className="px-4 py-3">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {report.categories.map((g) => (
+              <tr key={g.name} className="border-t border-line">
+                <th scope="row" className="px-4 py-3">
+                  {g.name}
+                </th>
+                {[g.total, g.completed, g.ongoing, g.scheduled, g.wip, g.cancelled].map((n, i) => (
+                  <td key={i} className="px-4 py-3 tabular-nums">
+                    {n}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+      {left && <p className="text-muted">{left}</p>}
+      {can(user, "training_reports", "export") && (
+        <DownloadForm
+          url="/training-reports/file"
+          files={[
+            { format: "powerpoint", label: "Download PowerPoint" },
+            { format: "excel", label: "Download Excel" },
+          ]}
+        >
+          <input type="hidden" name="month" value={period.month ?? "all"} />
+          <input type="hidden" name="year" value={period.year} />
+        </DownloadForm>
+      )}
+    </div>
+  );
+}
+
+/** One line on what is not in the total, so nothing disappears unseen. */
+function leftOut({ repeated, undated, otherStatus }: Report) {
+  const parts = [
+    repeated.length && `${repeated.length} entered twice`,
+    undated.length && `${undated.length} without usable dates`,
+    otherStatus.length && `${otherStatus.length} with a status that is not counted`,
+  ].filter(Boolean);
+  return parts.length
+    ? `Not in the total: ${parts.join(", ")}. The Excel file lists them under Data Quality.`
+    : null;
 }

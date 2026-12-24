@@ -2,17 +2,13 @@
 
 ## Trainer evaluation
 
-1. Trainer Evaluation > New evaluation. Today's date and Over Phone are filled in. Evaluator 1 is required.
-2. Download the Word form. Ratings and remarks are blank for the evaluators to fill in.
-3. Optional: enter the result in the app. It then counts when you compare vendors, and a filled-in form is made.
-   Earlier copies stay available.
-
-A chosen option is highlighted in yellow, as on the team's own form. The evaluation counts for a vendor only when
-the vendor name matches one in the Vendor Database.
+Fill in the page and download the Word form. Today's date and Over Phone are filled in, and Evaluator 1 is required.
+Ratings and remarks stay blank for the evaluators unless you open "Add ratings and the decision". A chosen option is
+highlighted in yellow, as on the team's own form. The form is not stored.
 
 ## Metrics workbook
 
-A Super Admin uploads it under Master Data Management. The app reads the `Training Template` sheet and shows what is
+A Super Admin uploads it under Master Data. The app reads the `Training Template` sheet and shows what is
 new, changed or missing. Nothing is saved until you confirm.
 
 - The sheet has no IDs. A row is the same training when its title and start date match, or when only the start date
@@ -22,20 +18,20 @@ new, changed or missing. Nothing is saved until you confirm.
 - A value that is not a usable number, such as "65 (Client)", is left blank and listed. The original stays with the row.
 - Restore compares an earlier version in the same way before anything changes. Trainings added since are kept.
 - `Attendance Template V1` is read too. Each list is linked to a training only when its title and dates match exactly one
-  training; the others are kept and shown as not linked. Open Master Data Management > Attendance to see them.
+  training; the others are kept and shown as not linked. Open Master Data > Attendance to see them.
 - `Attendance Template` and `Trial 2` only repeat the first lists of that sheet, so they are not counted again. They and
   `Internal Ref` stay in the stored original.
 - Attendance never changes the Nominated or Attended figures of the main sheet. A difference is shown, not corrected.
 
 ## Feedback reports
 
-- **Report from Metrics:** search by course, trainer or account, choose the batch, and enter who prepared it. Figures come only
-  from that batch. The workbook has no comments, so you can add them or leave that box empty.
-- **Type a report in:** for trainings that are not in the workbook. Paste comments from Microsoft Forms, and use Tidy with
-  AI if you like. Compare the result with the originals. A blank overall rating becomes the average of the three scores.
-- **Forms responses:** link responses from Microsoft Forms to a batch and make the report from their averages. See
-  [Connecting Microsoft](microsoft-setup.md).
+1. Training Feedback lists the trainings of the Metrics workbook that have ratings. Choose one. Its figures come only from
+   that batch.
+2. The comments box starts with lines written from the ratings, such as "Participants rated the training 4.8 out of 5
+   overall." The app never makes up what participants said. Change the lines, or paste participants' own comments. Tidy with
+   AI is optional; compare its result with the originals.
+3. Download Word or PDF. The report is not stored, so changed comments are gone when you leave the page.
 
-Missing details are named, and you must confirm before a report is made without them. The form is one page, so
-very long comments are refused, not cut. The form's fonts cannot show emojis.
-A finished report is not changed. Make a corrected one instead.
+For a training that is not in the workbook, choose "Training not listed" and type the figures in. A blank overall rating
+becomes the average of the three scores. The form is one page, so very long comments are refused, not cut. The form's fonts
+cannot show emojis.

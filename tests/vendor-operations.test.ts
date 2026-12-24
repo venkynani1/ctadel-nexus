@@ -7,18 +7,11 @@ import { askForObject, readObject } from "@/lib/ai/client";
 import { extractRequirement } from "@/lib/ai/extract-requirement";
 import { canEncrypt, decrypt, encrypt } from "@/lib/crypto";
 import { enquiryBody, type EmailRequirement } from "@/lib/enquiry-email";
-import { isSimilar, keywords } from "@/lib/matching";
+import { keywords } from "@/lib/matching";
 import { BLANK, requirementForm, toValues, type Extracted } from "@/lib/requirement";
 import { readSource } from "@/lib/source-file";
-import {
-  buildVendorWorkbook,
-  cleanWebsite,
-  parseVendorWorkbook,
-  splitList,
-} from "@/lib/vendor-workbook";
-import { vendorOptions } from "@/lib/vendor-suggestions";
-import { importVendors } from "@/lib/vendors";
 import { actAs, actAsOwner, addUser, inTransaction, refused, sql } from "./db";
+import { requirementWorkbook } from "./requirement-fixture";
 import { docx, eml, msg, pdf, REQUIREMENT_TEXT } from "./fixtures";
 
 afterAll(() => sql.end());
@@ -88,10 +81,8 @@ describe("enquiry email", () => {
     lab_requirements: null,
     additional_instructions: null,
   };
-  const options = { greeting: "Dear Asha,", sender: "Nia" };
-
   it("asks for everything in the brief and leaves out what is not known", () => {
-    const body = enquiryBody(base, options);
+    const body = enquiryBody(base, "Nia");
     for (const ask of [
       "Profile of the proposed trainer",
       "Table of Contents (TOC)",
@@ -105,56 +96,21 @@ describe("enquiry email", () => {
   });
 
   it("names the location only for in-person training", () => {
-    expect(enquiryBody({ ...base, mode: "In person" }, options)).toContain("Location: Pune");
-    expect(enquiryBody({ ...base, mode: "In person", location: null }, options)).not.toContain(
+    expect(enquiryBody({ ...base, mode: "In person" }, "Nia")).toContain("Location: Pune");
+    expect(enquiryBody({ ...base, mode: "In person", location: null }, "Nia")).not.toContain(
       "Location",
-    );
-  });
-
-  it("mentions an earlier training only when there is one", () => {
-    expect(enquiryBody(base, options)).not.toContain("earlier");
-    expect(enquiryBody(base, { ...options, pastCourse: "Core Java" })).toContain(
-      '"Core Java" with us earlier',
     );
   });
 });
 
-describe("vendor matching", () => {
+describe("title words", () => {
   it("ignores filler words and keeps technical names", () => {
     expect([...keywords("Advanced C# and .NET Training for beginners")]).toEqual([
       "c#",
       ".net",
       "beginners",
     ]);
-    expect(isSimilar("Java Full Stack", "Full Stack Java Bootcamp")).toBe(true);
-    expect(isSimilar("Java Full Stack", "JavaScript Basics")).toBe(false);
-    expect(isSimilar("Training", "Any Training")).toBe(false);
   });
-
-  it("puts a vendor with similar work first and never shows a price nobody quoted", () =>
-    inTransaction(async (tx) => {
-      const [a] = await tx`insert into vendors (name) values ('Zz Unrelated') returning id`;
-      const [b] =
-        await tx`insert into vendors (name, specializations) values ('Zz Kafka People', ${["Kafka"]}) returning id`;
-      const [none] = await tx`insert into vendors (name) values ('Zz No contact') returning id`;
-      for (const v of [a, b])
-        await tx`insert into vendor_contacts (vendor_id, name, email) values (${v.id}, 'C', 'c@example.test')`;
-      await tx`insert into training_batches (course_title, vendor_id, status_key) values
-        ('Kafka Streams', ${b.id}, 'completed'), ('Kafka Streams', ${b.id}, 'cancelled')`;
-      const options = (
-        await vendorOptions(tx, { course: "Kafka Streams Advanced", topics: [] })
-      ).filter((v) => v.name.startsWith("Zz"));
-      expect(options.map((o) => o.name)).toEqual(["Zz Kafka People", "Zz Unrelated"]);
-      expect(options[0]).toMatchObject({
-        similarDeliveries: 1,
-        deliveries: 1,
-        quote: null,
-        trainerScore: null,
-        evaluations: null,
-      });
-      expect(options[1]).toMatchObject({ score: 0, reasons: [] });
-      expect(options.some((o) => o.id === none.id)).toBe(false);
-    }));
 });
 
 describe("source files", () => {
@@ -167,9 +123,9 @@ describe("source files", () => {
         .text,
     ).toContain("twenty engineers");
     expect((await readSource(Buffer.from(REQUIREMENT_TEXT), "a.txt")).text).toBe(REQUIREMENT_TEXT);
-    const sheet = await buildVendorWorkbook([["Acme", null, "Java"]]);
+    const sheet = requirementWorkbook({ year: ["Oct|CTaDel|Java|Acme"] });
     expect((await readSource(sheet, "a.xlsx")).text).toMatch(
-      /Sheet: Vendors\nVendor Name\t.*\nAcme\t\tJava/,
+      /Sheet: 2026\nMonth\t.*\nOct\tCTaDel\tJava\tAcme/,
     );
     const mail = await readSource(eml, "a.eml");
     expect(mail.text).toBe("Subject: Java requirement\n\nJava & Spring for 12 people");
@@ -197,81 +153,6 @@ describe("source files", () => {
     await expect(readSource(bomb, "a.docx")).rejects.toThrow("too large");
     const other = Buffer.from(zipSync({ "a.txt": strToU8("x") }));
     await expect(readSource(other, "a.docx")).rejects.toThrow("not supported");
-  });
-});
-
-describe("vendor workbook", () => {
-  const row = (
-    vendor: string,
-    name = "",
-    email = "",
-    primary = "",
-    extra: Partial<Record<"web" | "skills", string>> = {},
-  ) =>
-    [vendor, extra.web ?? "", extra.skills ?? "", "", name, email, "", "", primary].map(
-      (v) => v || null,
-    );
-
-  it("reports every bad row at once", async () => {
-    const { problems } = await parseVendorWorkbook(
-      await buildVendorWorkbook([
-        row("", "Asha", "a@example.test"),
-        row("Acme", "Asha", "not-an-email"),
-        row("Acme", "", "a@example.test"),
-        row("Acme", "Asha", "a@example.test", "maybe"),
-        row("Acme", "Asha", "a@example.test", "", { web: "javascript:alert(1)" }),
-      ]),
-    );
-    expect(problems.map((p) => p.split(":")[0])).toEqual([
-      "Row 2",
-      "Row 3",
-      "Row 4",
-      "Row 5",
-      "Row 6",
-    ]);
-  });
-
-  it("changes nothing on a second import and never erases with a blank", () =>
-    inTransaction(async (tx) => {
-      const boss = await addUser(tx, "super_admin");
-      await actAs(tx, boss);
-      const load = async (rows: (string | null)[][]) =>
-        importVendors(tx, (await parseVendorWorkbook(await buildVendorWorkbook(rows))).rows, boss);
-      const first = await load([
-        row("Zz Acme", "Asha", "asha@example.test", "", {
-          web: "acme.example",
-          skills: "Java, Kafka",
-        }),
-        row("Zz Acme", "Ben", "ben@example.test", "Yes"),
-      ]);
-      expect(first).toMatchObject({ newVendors: ["Zz Acme"], newContacts: 2 });
-      expect(
-        await load([
-          row("zz acme", "Asha", "ASHA@example.test"),
-          row("Zz Acme", "Ben", "ben@example.test", "Yes"),
-        ]),
-      ).toMatchObject({
-        newVendors: [],
-        updatedVendors: [],
-        newContacts: 0,
-        updatedContacts: 0,
-        unchanged: 2,
-      });
-      await load([row("Zz Acme", "", "", "", { skills: "java, Spark" })]);
-      const [v] = await tx`select website, specializations from vendors where name = 'Zz Acme'`;
-      expect(v).toEqual({
-        website: "https://acme.example/",
-        specializations: ["Java", "Kafka", "Spark"],
-      });
-      const primary =
-        await tx`select name from vendor_contacts where is_primary and vendor_id = (select id from vendors where name = 'Zz Acme')`;
-      expect(primary.map((p) => p.name)).toEqual(["Ben"]);
-    }));
-
-  it("cleans lists and web addresses", () => {
-    expect(splitList("Java; java,\n Kafka ")).toEqual(["Java", "Kafka"]);
-    expect(cleanWebsite("javascript:alert(1)")).toBeUndefined();
-    expect(cleanWebsite("")).toBeNull();
   });
 });
 

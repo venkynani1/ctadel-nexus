@@ -19,12 +19,13 @@ test.beforeAll(async ({ browser }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/dashboard/);
 });
-test.afterAll(() => expect(problems).toEqual([]));
+// The browser logs the refused forms itself.
+test.afterAll(() => expect(problems.filter((p) => !p.includes("400"))).toEqual([]));
 
 async function download(name: string) {
   const [file] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("link", { name, exact: true }).click(),
+    page.getByRole("button", { name, exact: true }).click(),
   ]);
   return { name: file.suggestedFilename(), data: await readFile(await file.path()) };
 }
@@ -43,8 +44,8 @@ const choose = async (data: Buffer) => {
     .click();
 };
 
-test("a trainer evaluation form is made, then filled with the result", async () => {
-  await page.goto("/trainer-evaluation/new");
+test("a trainer evaluation form is filled in and downloaded", async () => {
+  await page.goto("/trainer-evaluation");
   await expect(page.getByLabel("Evaluation mode")).toHaveValue("over_phone");
   await expect(page.getByLabel("Evaluation date")).toHaveValue(/^\d{4}-\d\d-\d\d$/);
   await page.getByLabel("Course name").fill(`Kafka ${run}`);
@@ -53,25 +54,17 @@ test("a trainer evaluation form is made, then filled with the result", async () 
   await page.getByLabel("Evaluator 1 name").fill("Asha Rao");
   await page.getByLabel("Evaluator 1 email").fill("asha@example.test");
   await page.getByLabel("Evaluator 2 name").fill("Ben Lee");
-  await page.getByRole("button", { name: "Generate Word form" }).click();
+  await page.getByRole("button", { name: "Download Word form" }).click();
   await expect(page.getByText("Enter a valid email for evaluator 2.")).toBeVisible();
   await page.getByLabel("Evaluator 2 email").fill("ben@example.test");
-  await page.getByRole("button", { name: "Generate Word form" }).click();
-  await expect(page).toHaveURL(/trainer-evaluation\/[0-9a-f-]{36}/);
-  const blank = await download("Download Word");
+  const blank = await download("Download Word form");
   expect(blank.name).toBe(`Kafka ${run}_Sample Trainer_Sample Vendor_FeedbackForm.docx`);
   expect(wordText(blank.data)).toContain("Ben Lee, ben@example.test");
 
+  await page.getByText("Add ratings and the decision (optional)").click();
   await page.getByLabel("Rating, Communication").selectOption("5");
   await page.getByLabel("Remarks, Communication").fill("Very clear");
-  await page.getByLabel("Decision").selectOption("hold");
-  await page.getByRole("button", { name: "Save result" }).click();
-  await expect(page.getByText("Give a reason for Hold and re-evaluate.")).toBeVisible();
-  await page.getByLabel("Decision").selectOption("approve");
-  await page.getByRole("button", { name: "Save result" }).click();
-  await expect(page.getByText("Result saved.")).toBeVisible();
-  expect(wordText((await download("Download Word")).data)).toContain("Very clear");
-  await expect(page.getByText("Earlier copies")).toBeVisible();
+  expect(wordText((await download("Download Word form")).data)).toContain("Very clear");
 });
 
 test("the Metrics workbook is previewed, imported, updated and restored", async () => {
@@ -88,8 +81,8 @@ test("the Metrics workbook is previewed, imported, updated and restored", async 
   await choose(await metricsWorkbook(first));
   await expect(page.getByText("Nothing is saved yet")).toBeVisible();
   await expect(page.getByText('Nominated (Count) is "65 (Client)"')).toBeVisible();
-  await page.goto(`/training-feedback/smart?q=${run}`);
-  await expect(page.getByText("No training matches your search.")).toBeVisible();
+  await page.goto(`/training-feedback?q=${run}`);
+  await expect(page.getByText("No rated training matches your search.")).toBeVisible();
   await page.goBack();
   await page.getByRole("button", { name: /^Import \d+ trainings$/ }).click();
   await expect(page.getByText("This version is imported and active.")).toBeVisible();
@@ -103,6 +96,7 @@ test("the Metrics workbook is previewed, imported, updated and restored", async 
   await page.getByRole("button", { name: /^Import \d+ trainings$/ }).click();
   await expect(page.getByText("This version is imported and active.")).toBeVisible();
   await page.goto("/master-data");
+  await page.getByText(/^Show \d+$/).click();
   await expect(page.getByText(`Java ${run} - Batch 2`)).toBeVisible();
 
   await page.getByRole("button", { name: "Restore" }).first().click();
@@ -111,27 +105,27 @@ test("the Metrics workbook is previewed, imported, updated and restored", async 
   await expect(page).toHaveURL(/master-data$/);
 });
 
-test("a report comes from the exact batch, and gaps must be confirmed", async () => {
-  await page.goto("/training-feedback/smart");
+test("a feedback report starts from the ratings and takes comments", async () => {
+  await page.goto("/training-feedback");
   await page.getByLabel("Search trainings").fill(`account ${run}`);
   await page.getByRole("button", { name: "Search" }).click();
-  await expect(page.getByRole("row")).toHaveCount(3);
-  await page.getByRole("link", { name: `Java ${run} - Batch 2` }).click();
-  await expect(page.getByText("Missing in the workbook: Number of participants.")).toBeVisible();
+  await page.getByRole("link", { name: `Java ${run} - Batch 1` }).click();
+  const comments = page.getByLabel("Comments");
+  await expect(comments).toHaveValue(/^Participants rated the training 4\.8 out of 5 overall\./);
+  await comments.fill(`${await comments.inputValue()}\nLoved the labs`);
   await page.getByLabel("Prepared by").fill("Asha Rao");
-  await page.getByRole("button", { name: "Generate Word and PDF" }).click();
-  await expect(page.getByText("Missing: Number of participants.")).toBeVisible();
-  await page.getByLabel(/Generate anyway/).check();
-  await page.getByRole("button", { name: "Generate Word and PDF" }).click();
-  await expect(page).toHaveURL(/training-feedback\/[0-9a-f-]{36}/);
   const word = await download("Download Word");
-  expect(word.name).toBe(`Java ${run} - Batch 2_FeedbackForm.docx`);
-  expect(wordText(word.data)).toContain("Second Trainer");
+  expect(word.name).toBe(`Java ${run} - Batch 1_FeedbackForm.docx`);
+  expect(wordText(word.data)).toContain("Loved the labs");
+  expect(wordText(word.data)).toContain("Participants rated the training 4.8 out of 5 overall.");
   const pdf = await download("Download PDF");
   expect(pdf.data.subarray(0, 5).toString()).toBe("%PDF-");
+  await comments.fill("line\n".repeat(80));
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  await expect(page.getByText(/lines too long for the one-page form/)).toBeVisible();
 });
 
-test("a typed-in report averages the scores and can be corrected", async () => {
+test("a training that is not in the workbook is typed in, and AI tidies its comments", async () => {
   await page.goto("/administration/ai");
   await page.getByLabel("API key").fill("test-key-1234");
   await page.getByRole("button", { name: "Test and save" }).click();
@@ -142,18 +136,12 @@ test("a typed-in report averages the scores and can be corrected", async () => {
   await page.getByLabel("Training Administration").fill("4");
   await page.getByLabel("Training Design and Methodology").fill("4.5");
   await page.getByLabel("Trainer Delivery").fill("5");
-  await page.getByLabel("Participant comments").fill("labs usefull\nmore time 4 questions");
+  await page.getByLabel("Comments").fill("labs usefull\nmore time 4 questions");
   await page.getByRole("button", { name: "Tidy with AI" }).click();
-  await expect(page.getByLabel("Participant comments")).toHaveValue(/The labs were useful\./);
-  await page.getByRole("button", { name: "Generate Word and PDF" }).click();
-  await expect(page.getByText(/^Missing: Trainer name, Start date/)).toBeVisible();
-  await page.getByLabel(/Generate even if/).check();
-  await page.getByRole("button", { name: "Generate Word and PDF" }).click();
-  await expect(page).toHaveURL(/training-feedback\/[0-9a-f-]{36}/);
-  await expect(page.getByText("More time for questions would help.")).toBeVisible();
-  await expect(page.locator("dd").filter({ hasText: "4.5" })).toHaveCount(2);
-  await page.getByRole("link", { name: "Make a corrected report" }).click();
-  await expect(page.getByLabel("Course title")).toHaveValue(`Go ${run}`);
+  await expect(page.getByLabel("Comments")).toHaveValue(/The labs were useful\./);
+  const text = wordText((await download("Download Word")).data);
+  expect(text).toContain("More time for questions would help.");
+  expect(text.split("4.5").length).toBeGreaterThan(2);
 
   await page.goto("/administration/ai");
   await page.getByRole("button", { name: "Disconnect" }).click();

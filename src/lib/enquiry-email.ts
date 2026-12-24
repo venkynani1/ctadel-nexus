@@ -35,14 +35,7 @@ export const enquirySubject = (r: EmailRequirement) => `Training enquiry: ${r.co
  * Drafted from the confirmed requirement only. Anything not provided is left out, and the client
  * account is never named: vendors do not need it to quote.
  */
-export function enquiryBody(
-  r: EmailRequirement,
-  {
-    greeting,
-    sender,
-    pastCourse,
-  }: { greeting: string; sender: string; pastCourse?: string | null },
-): string {
+export function enquiryBody(r: EmailRequirement, sender: string): string {
   const inPerson = r.mode === "In person" || r.mode === "Hybrid";
   const facts = [
     ["Course", r.course],
@@ -69,15 +62,11 @@ export function enquiryBody(
   ];
 
   return [
-    greeting,
+    "Hello,",
     "",
     "Greetings from the CTaDel team at HexaVarsity, Hexaware.",
     "",
-    ...(pastCourse
-      ? [
-          `Thank you for delivering "${pastCourse}" with us earlier. We have a new requirement and would like your proposal.`,
-        ]
-      : ["We have a training requirement and would like your proposal."]),
+    "We have a training requirement and would like your proposal.",
     "",
     "Requirement",
     ...facts.map(([k, v]) => `${k}: ${v}`),

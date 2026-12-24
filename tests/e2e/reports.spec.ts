@@ -23,10 +23,9 @@ test.afterAll(() => expect(problems).toEqual([]));
 const figure = (label: string) =>
   page.locator("dl > div", { has: page.getByText(label, { exact: true }) }).locator("dd");
 async function make(name: string) {
-  await page.getByRole("button", { name: `Generate ${name}` }).click();
   const [file] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("link", { name: `Download ${name}`, exact: true }).click(),
+    page.getByRole("button", { name: `Download ${name}` }).click(),
   ]);
   const files = unzipSync(new Uint8Array(await readFile(await file.path())));
   return {
@@ -54,44 +53,38 @@ test("the Requirement workbook is imported and becomes the source of the reports
   await expect(page.getByText("This version is imported and active.")).toBeVisible();
 });
 
-test("a monthly report shows its checks, follows the choices and downloads", async () => {
-  await page.goto("/training-reports");
+test("a monthly report is downloaded with one click", async () => {
+  await page.goto("/training-reports?month=11&year=2026");
   await page.getByLabel("Month").selectOption("October");
-  await page.getByLabel("Year").first().selectOption("2026");
-  await page.getByRole("button", { name: "Generate Report", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Monthly report, October 2026" })).toBeVisible();
-  // A tick from an earlier test run would point to another record, so the start is always the same.
-  await expect(figure("Total requirements")).toHaveText("6");
-  await expect(page.getByText("1 training has no usable dates")).toBeVisible();
-  await expect(page.getByText("1 training looks entered twice")).toBeVisible();
-  await expect(page.getByText("1 training began earlier and still ran")).toBeVisible();
-
-  await page.getByLabel(`Kafka${run}`).check();
-  await expect(figure("WIP")).toHaveText("1");
-  await page.getByLabel(new RegExp(`Prompt Design${run}`)).check();
-  await expect(figure("Completed")).toHaveText("2");
-  await page.getByLabel("Note on the overview slide (optional)").fill(`** Note${run}`);
-
+  await expect(figure("Total trainings")).toHaveText("6");
+  await expect(page.getByText("Not in the total: 1 without usable dates, 1 with a")).toBeVisible();
   const deck = await make("PowerPoint");
   expect(deck.name).toBe("CTaDel_External_Trainings_Oct26.pptx");
-  expect(deck.text).toContain(`** Note${run}`);
-  expect(deck.text).toContain(`Kafka${run}`);
+  expect(deck.text).toContain(`Soft Skills${run}`);
   const excel = await make("Excel");
   expect(excel.name).toBe("CTaDel_External_Trainings_Oct26.xlsx");
   expect(excel.text).toContain(`Kafka${run}`);
+});
 
-  await page.goto("/training-reports");
-  const row = page.getByRole("row").nth(1);
-  await expect(row).toContainText("October 2026");
-  await expect(row.getByRole("link", { name: /Download/ })).toHaveCount(2);
-  await row.getByRole("link", { name: "October 2026" }).click();
-  await expect(page.getByLabel(`Kafka${run}`)).toBeChecked();
+test("the AI settles a training that may be entered twice", async () => {
+  await page.goto("/administration/ai");
+  await page.getByLabel("API key").fill("test-key-1234");
+  await page.getByRole("button", { name: "Test and save" }).click();
+  await expect(page.getByText("Connected. The test request worked.")).toBeVisible();
+  await page.goto("/training-reports?month=10&year=2026");
+  await expect(figure("Total trainings")).toHaveText("5");
+  await expect(page.getByText("Not in the total: 1 entered twice")).toBeVisible();
+  expect((await make("Excel")).text).toContain("Already entered in sheet 2026");
+  await page.goto("/administration/ai");
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByText("Not connected")).toBeVisible();
 });
 
 test("an annual report has the monthly comparison", async () => {
-  await page.goto("/training-reports");
-  await page.getByRole("button", { name: "Generate Annual Report" }).click();
-  await expect(page.getByRole("heading", { name: "Annual report, 2026" })).toBeVisible();
+  await page.goto("/training-reports?month=10&year=2026");
+  await page.getByLabel("Month").selectOption("Whole year");
+  await expect(page).toHaveURL(/month=all/);
+  await expect(figure("Total trainings")).toHaveText("7");
   const deck = await make("PowerPoint");
   expect(deck.name).toBe("CTaDel_External_Trainings_2026.pptx");
   expect(deck.text).toContain("Trainings Each Month");
@@ -106,7 +99,7 @@ test("a sheet can be left out, and a status can count elsewhere", async () => {
   await page.getByLabel("Closed").selectOption("completed");
   await page.getByRole("button", { name: "Save statuses" }).click();
   await expect(page.getByText("Saved. New reports count statuses")).toBeVisible();
-  await page.goto("/training-reports/review?month=10&year=2026");
+  await page.goto("/training-reports?month=10&year=2026");
   await expect(figure("Cancelled")).toHaveText("0");
   await expect(figure("Completed")).toHaveText("3");
 

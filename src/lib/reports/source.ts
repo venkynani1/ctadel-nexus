@@ -1,7 +1,8 @@
 import "server-only";
 import type { Tx } from "../db";
 import { WORKBOOK_NAMES, type WorkbookKind } from "../workbook";
-import { buildReport, monthPeriod, NO_CHOICES, type Choices, type ReportRow } from "./figures";
+import { buildReport, monthPeriod, type ReportRow } from "./figures";
+import { markRepeats, pairKey } from "./repeats";
 
 export type ReportSource = {
   kind: WorkbookKind;
@@ -23,7 +24,7 @@ export async function reportSource(tx: Tx): Promise<ReportSource> {
   };
 }
 
-/** Every record of the reporting source that is still in its newest file. */
+/** Every record of the reporting source that is still in its newest file. Repeated rows are marked. */
 export async function reportRows(tx: Tx, source: ReportSource) {
   const rows = await tx<ReportRow[]>`
     select b.id, b.source_sheet as sheet, b.source_row as row, b.course_title as title,
@@ -42,7 +43,9 @@ export async function reportRows(tx: Tx, source: ReportSource) {
       and b.id not in (select trainings_gone_from_file())
       and not (coalesce(b.source_sheet, '') = any(${source.leftOutSheets}))
     order by b.source_sheet, b.source_row`;
-  return [...rows];
+  const checks = await tx`select pair_key from duplicate_checks where same`;
+  const known = new Set(checks.map((c) => c.pair_key as string));
+  return markRepeats([...rows], (a, b) => known.has(pairKey(a, b)));
 }
 
 export async function goneFromFile(tx: Tx, kind: WorkbookKind): Promise<number> {
@@ -52,25 +55,11 @@ export async function goneFromFile(tx: Tx, kind: WorkbookKind): Promise<number> 
   return r.n;
 }
 
-/** What people chose in the newest report of each period, so a second report agrees with the first. */
-export async function lastChoices(tx: Tx, year: number) {
-  const rows = await tx<{ month: number | null; choices: Partial<Choices> }[]>`
-    select month, choices from report_choices(${year})`;
-  const map = new Map<number | null, Choices>();
-  for (const r of rows) map.set(r.month, { ...NO_CHOICES, ...r.choices });
-  return map;
-}
-
-export function monthlyComparison(
-  rows: ReportRow[],
-  year: number,
-  choices: Map<number | null, Choices>,
-) {
-  return Array.from({ length: 12 }, (_, i) => {
-    const { totals, period } = buildReport(rows, monthPeriod(year, i + 1), choices.get(i + 1));
+export const monthlyComparison = (rows: ReportRow[], year: number) =>
+  Array.from({ length: 12 }, (_, i) => {
+    const { totals, period } = buildReport(rows, monthPeriod(year, i + 1));
     return { name: period.short.slice(0, 3), ...totals };
   });
-}
 
 /** Participants and feedback always come from the Metrics workbook, never from the reporting source. */
 export type Participation = {
