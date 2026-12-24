@@ -5,13 +5,12 @@ import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { databaseMessage } from "@/lib/form-error";
-import { ACTIONS, PERMISSION_AREAS, type Area } from "@/lib/modules";
+import { CHECKED_ACTIONS, PERMISSION_ROWS as AREAS } from "@/lib/modules";
 import { temporaryPassword } from "@/lib/password";
 import { adminClient } from "@/lib/supabase/server";
 import type { FormState } from "@/lib/utils";
 
 const role = z.enum(["super_admin", "admin", "viewer"]);
-const AREAS = Object.keys(PERMISSION_AREAS) as Area[];
 
 export async function createUser(_: FormState, data: FormData): Promise<FormState> {
   const actor = await requirePermission("administration", "create");
@@ -120,7 +119,7 @@ export async function saveOverrides(
   const actor = await requirePermission("administration", "manage");
   const id = z.uuid().parse(userId);
   const rows = AREAS.flatMap((module) =>
-    ACTIONS.flatMap((action) => {
+    CHECKED_ACTIONS[module].flatMap((action) => {
       const value = data.get(`${module}.${action}`);
       return value === "allow" || value === "deny"
         ? [{ user_id: id, module, action, granted: value === "allow" }]
@@ -133,7 +132,10 @@ export async function saveOverrides(
       const current =
         await tx`select module, action, granted from user_permissions where user_id = ${id}`;
       for (const c of current) {
-        if (!rows.some((r) => r.module === c.module && r.action === c.action))
+        const offered = AREAS.some(
+          (a) => a === c.module && (CHECKED_ACTIONS[a] as readonly string[]).includes(c.action),
+        );
+        if (offered && !rows.some((r) => r.module === c.module && r.action === c.action))
           await tx`delete from user_permissions
                    where user_id = ${id} and module = ${c.module} and action = ${c.action}`;
       }
@@ -159,7 +161,7 @@ export async function saveRole(roleKey: string, _: FormState, data: FormData): P
     await withUser(actor.id, async (tx) => {
       const current = await tx`select module, action from role_permissions where role_key = ${key}`;
       for (const area of AREAS) {
-        for (const action of ACTIONS) {
+        for (const action of CHECKED_ACTIONS[area]) {
           const wanted = data.get(`${area}.${action}`) === "on";
           const has = current.some((c) => c.module === area && c.action === action);
           if (wanted && !has)

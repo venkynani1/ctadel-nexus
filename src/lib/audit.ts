@@ -120,7 +120,7 @@ export function readAudit(
       and (${to} = '' or l.occurred_at < (nullif(${to}, '')::date + 1)::timestamp at time zone 'Asia/Kolkata')
       and (${q} = '' or l.actor_email ilike ${like} or l.action ilike ${like}
            or l.entity ilike ${like} or l.details::text ilike ${like} or p.email ilike ${like}
-           or audit_label(l.entity, l.entity_id) ilike ${like})
+           or l.entity_id in (select audit_matches(${like})))
     order by l.id desc limit ${limit}`;
 }
 

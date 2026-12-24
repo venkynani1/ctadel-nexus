@@ -4,7 +4,8 @@ There is no public API. `GET /api/sync` runs the daily synchronization and needs
 `GET /api/health` reports whether the database answers and needs no sign-in.
 `GET /vendors/export` downloads the vendor workbook (`vendors.export`), or the empty import template with
 `?template` (`vendors.manage`). `GET /documents/{id}` downloads a generated document (view permission on
-its module, plus `export` on that module or on `documents`). `GET /master-data/{id}/file` downloads an original workbook
+its module, plus `export` on that module or on `documents`; `?view` opens PDF and picture files in the browser).
+`GET /administration/audit/export` downloads the audit log (`administration.export`). `GET /master-data/{id}/file` downloads an original workbook
 (`master_data.export` or `manage`). `GET /master-data/accounts/{id}/logo` shows an account logo (`master_data.view`).
 `GET /integrations/{sharepoint,onedrive}/download` downloads a file from Microsoft, and
 `GET /integrations/microsoft/callback` finishes a sign-in started by the same person (both `integrations.manage`).
@@ -35,6 +36,9 @@ Everything else runs through server-rendered pages and these server actions:
 | `saveAi`, `testAi`, `disconnectAi` | `integrations.manage` |
 | Everything in `integrations/actions.ts` | `integrations.manage`; `compareNow` also needs `master_data.manage` |
 | `linkResponses`, `setLeftOut`, `unlinkResponses` | `training_feedback.edit` |
+| `ask` (assistant) | `assistant.view`; every lookup also needs the permission of its module |
+| `addDocument` | `create` or `edit` on `vendors` (profiles) or `vendor_commercials` (quotations), or `documents.create` with view of that module |
+| `setArchived` | `documents.edit` |
 | `createFromForms` | `training_feedback.create` and `edit` |
 
 ## Security model

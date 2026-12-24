@@ -20,6 +20,27 @@ export const PERMISSION_AREAS = {
 } as const;
 export type Area = keyof typeof PERMISSION_AREAS;
 
+/** The actions the app checks in each area. The permission pages offer only these. */
+export const CHECKED_ACTIONS: Record<Area, readonly Action[]> = {
+  dashboard: ["view"],
+  vendor_enquiry: ["view", "create", "edit"],
+  vendors: ["view", "create", "edit", "export", "manage"],
+  trainer_evaluation: ["view", "create", "edit", "export"],
+  training_feedback: ["view", "create", "edit", "export"],
+  training_reports: ["view", "create", "export"],
+  master_data: ["view", "export", "manage"],
+  integrations: ["view", "manage"],
+  documents: ["view", "create", "edit", "export", "manage"],
+  administration: ["view", "create", "edit", "export", "manage"],
+  settings: [],
+  vendor_commercials: ["view", "create", "export"],
+  attendance: ["view"],
+  assistant: ["view"],
+};
+export const PERMISSION_ROWS = (Object.keys(PERMISSION_AREAS) as Area[]).filter(
+  (a) => CHECKED_ACTIONS[a].length > 0,
+);
+
 export type ModuleDef = {
   area: Area;
   name: string;

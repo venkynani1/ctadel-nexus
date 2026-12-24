@@ -21,7 +21,11 @@ new, changed or missing. Nothing is saved until you confirm.
 - A training that disappears from the sheet is kept and listed.
 - A value that is not a usable number, such as "65 (Client)", is left blank and listed. The original stays with the row.
 - Restore compares an earlier version in the same way before anything changes. Trainings added since are kept.
-- The other sheets, including attendance, stay in the stored original and are not read yet.
+- `Attendance Template V1` is read too. Each list is linked to a training only when its title and dates match exactly one
+  training; the others are kept and shown as not linked. Open Master Data Management > Attendance to see them.
+- `Attendance Template` and `Trial 2` only repeat the first lists of that sheet, so they are not counted again. They and
+  `Internal Ref` stay in the stored original.
+- Attendance never changes the Nominated or Attended figures of the main sheet. A difference is shown, not corrected.
 
 ## Feedback reports
 

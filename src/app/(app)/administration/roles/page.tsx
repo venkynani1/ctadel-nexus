@@ -3,7 +3,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { ActionForm } from "@/components/ui/form";
 import { requirePermission } from "@/lib/auth";
 import { withUser } from "@/lib/db";
-import { ACTIONS, PERMISSION_AREAS } from "@/lib/modules";
+import { ACTIONS, CHECKED_ACTIONS, PERMISSION_AREAS, PERMISSION_ROWS } from "@/lib/modules";
 import { saveRole } from "../actions";
 
 export const metadata: Metadata = { title: "Role permissions" };
@@ -41,25 +41,29 @@ export default async function RolesPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {Object.entries(PERMISSION_AREAS).map(([area, name]) => (
-                      <tr key={area} className="border-b border-line">
-                        <th scope="row" className="py-2 pr-3 font-normal">
-                          {name}
-                        </th>
-                        {ACTIONS.map((action) => (
-                          <td key={action} className="px-3 py-2 text-center">
-                            <input
-                              type="checkbox"
-                              name={`${area}.${action}`}
-                              aria-label={`${role.name}, ${name}: ${action}`}
-                              defaultChecked={has(role.key, area, action)}
-                              disabled={!editable}
-                              className="size-5 accent-blue-600"
-                            />
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
+                    {PERMISSION_ROWS.map((area) => ({ area, name: PERMISSION_AREAS[area] })).map(
+                      ({ area, name }) => (
+                        <tr key={area} className="border-b border-line">
+                          <th scope="row" className="py-2 pr-3 font-normal">
+                            {name}
+                          </th>
+                          {ACTIONS.map((action) => (
+                            <td key={action} className="px-3 py-2 text-center">
+                              {CHECKED_ACTIONS[area].includes(action) && (
+                                <input
+                                  type="checkbox"
+                                  name={`${area}.${action}`}
+                                  aria-label={`${role.name}, ${name}: ${action}`}
+                                  defaultChecked={has(role.key, area, action)}
+                                  disabled={!editable}
+                                  className="size-5 accent-blue-600"
+                                />
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ),
+                    )}
                   </tbody>
                 </table>
               </div>

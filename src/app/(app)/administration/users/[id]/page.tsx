@@ -4,7 +4,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { ActionForm, Field, SelectField } from "@/components/ui/form";
 import { can, requirePermission } from "@/lib/auth";
 import { withUser } from "@/lib/db";
-import { ACTIONS, PERMISSION_AREAS } from "@/lib/modules";
+import { ACTIONS, CHECKED_ACTIONS, PERMISSION_AREAS, PERMISSION_ROWS } from "@/lib/modules";
 import { formatDateTime } from "@/lib/utils";
 import { resetPassword, saveOverrides, updateUser } from "../../actions";
 
@@ -122,29 +122,33 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
                     </tr>
                   </thead>
                   <tbody>
-                    {Object.entries(PERMISSION_AREAS).map(([area, name]) => (
-                      <tr key={area} className="border-b border-line">
-                        <th scope="row" className="py-2 pr-3 font-normal">
-                          {name}
-                        </th>
-                        {ACTIONS.map((action) => (
-                          <td key={action} className="px-1 py-2">
-                            <select
-                              name={`${area}.${action}`}
-                              aria-label={`${name}: ${action}`}
-                              defaultValue={valueOf(area, action)}
-                              className="h-9 w-full rounded border border-line bg-white px-1 has-[option:checked:not([value=role])]:border-blue-600 has-[option:checked:not([value=role])]:bg-tint-100"
-                            >
-                              <option value="role">
-                                Role: {fromRole(area, action) ? "yes" : "no"}
-                              </option>
-                              <option value="allow">Allow</option>
-                              <option value="deny">Deny</option>
-                            </select>
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
+                    {PERMISSION_ROWS.map((area) => ({ area, name: PERMISSION_AREAS[area] })).map(
+                      ({ area, name }) => (
+                        <tr key={area} className="border-b border-line">
+                          <th scope="row" className="py-2 pr-3 font-normal">
+                            {name}
+                          </th>
+                          {ACTIONS.map((action) => (
+                            <td key={action} className="px-1 py-2">
+                              {CHECKED_ACTIONS[area].includes(action) && (
+                                <select
+                                  name={`${area}.${action}`}
+                                  aria-label={`${name}: ${action}`}
+                                  defaultValue={valueOf(area, action)}
+                                  className="h-9 w-full rounded border border-line bg-white px-1 has-[option:checked:not([value=role])]:border-blue-600 has-[option:checked:not([value=role])]:bg-tint-100"
+                                >
+                                  <option value="role">
+                                    Role: {fromRole(area, action) ? "yes" : "no"}
+                                  </option>
+                                  <option value="allow">Allow</option>
+                                  <option value="deny">Deny</option>
+                                </select>
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ),
+                    )}
                   </tbody>
                 </table>
               </div>

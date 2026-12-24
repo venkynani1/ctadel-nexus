@@ -33,6 +33,20 @@ grant update (archived_at) on nexus.documents to nexus_app;
 create index documents_created_idx on nexus.documents (created_at desc);
 create index documents_trainer_idx on nexus.documents (trainer_id);
 
+-- The same rule as before, worked out once for each query and not once for each document.
+create function nexus.readable_document_kinds() returns text[]
+language sql stable set search_path = nexus, pg_temp as $$
+  select coalesce(array_agg(k), '{}') from unnest(array['vendor_enquiry', 'vendor_quotation',
+    'trainer_profile', 'trainer_evaluation', 'training_feedback', 'monthly_excel',
+    'monthly_powerpoint', 'annual_excel', 'annual_powerpoint', 'master_workbook']) k
+  where has_permission(document_module(k), 'view')
+$$;
+revoke execute on function nexus.readable_document_kinds() from public;
+grant execute on function nexus.readable_document_kinds() to nexus_app;
+drop policy documents_read on nexus.documents;
+create policy documents_read on nexus.documents for select to nexus_app
+  using (kind = any ((select nexus.readable_document_kinds())::text[]));
+
 -- Everything the repository lists. It runs under the reader's own access, so each entry is as
 -- visible as the record behind it.
 create view nexus.repository_items with (security_invoker = true) as
@@ -182,6 +196,25 @@ end $$;
 revoke execute on function nexus.audit_label(text, text) from public;
 grant execute on function nexus.audit_label(text, text) to nexus_app;
 
+-- The records whose name fits a search of the log.
+create function nexus.audit_matches(p_like text) returns setof text
+language sql stable security definer set search_path = nexus, pg_temp as $$
+  select id::text from (
+    select id, name from vendors union all select id, name from accounts
+    union all select id, full_name from trainers union all select id, name from vendor_contacts
+    union all select id, course_title from vendor_quotations
+    union all select id, course_title from training_requirements
+    union all select id, course_title from training_batches
+    union all select id, subject from vendor_enquiries
+    union all select id, trainer_name || ', ' || course_title from trainer_evaluations
+    union all select id, course_title from training_feedback
+    union all select id, file_name from documents union all select id, file_name from workbook_versions
+    union all select id, name from forms_connections
+  ) x where name ilike p_like and has_permission('administration', 'view')
+$$;
+revoke execute on function nexus.audit_matches(text) from public;
+grant execute on function nexus.audit_matches(text) to nexus_app;
+
 -- An import writes hundreds of trainings. Each change is already kept with the import, so the log
 -- gets one entry for the import and not one for each row.
 create function nexus.importing() returns boolean language sql stable as $$
@@ -205,3 +238,19 @@ begin
   end loop;
 end $$;
 create index audit_logs_actor_idx on nexus.audit_logs (actor_email, id desc);
+
+-- As before, and it also clears counters nobody has touched for a day, so the table stays small.
+create or replace function nexus.hit_rate_limit(p_bucket text, p_max int, p_window interval)
+returns boolean language plpgsql security definer set search_path = nexus, pg_temp as $$
+declare v_hits int;
+begin
+  delete from rate_limits where bucket in (
+    select bucket from rate_limits where window_start < now() - interval '1 day' and bucket <> p_bucket
+    limit 100 for update skip locked);
+  insert into rate_limits as r (bucket, window_start, hits) values (p_bucket, now(), 1)
+  on conflict (bucket) do update set
+    hits = case when r.window_start < now() - p_window then 1 else r.hits + 1 end,
+    window_start = case when r.window_start < now() - p_window then now() else r.window_start end
+  returning hits into v_hits;
+  return v_hits <= p_max;
+end $$;

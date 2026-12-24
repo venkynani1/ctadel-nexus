@@ -124,7 +124,7 @@ test("the last Super Admin cannot be demoted, and role changes are kept", async 
   await expect(page.getByText("At least one active Super Admin is required.")).toBeVisible();
 
   await page.goto("/administration/roles");
-  const box = page.getByLabel("Viewer, Attendance records: export");
+  const box = page.getByLabel("Viewer, Vendor Database: export");
   const before = await box.isChecked();
   await box.setChecked(!before);
   await page.getByRole("button", { name: "Save role" }).last().click();
