@@ -350,7 +350,7 @@ function Expand({
 
 function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-2xl text-left">
         <thead>
           <tr>

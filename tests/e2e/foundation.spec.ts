@@ -140,3 +140,77 @@ test("the last Super Admin cannot be demoted, and role changes are kept", async 
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/login/);
 });
+
+test("sessions end on sign-out, on a password change and on a reset", async ({ browser }) => {
+  const email = `sessions-${Date.now()}@example.test`;
+  const { page: admin } = await newPage(browser);
+  await signIn(admin, ADMIN.email, ADMIN.password);
+  await expect(admin).toHaveURL(/dashboard/);
+  const addUser = async (address: string) => {
+    await admin.goto("/administration");
+    await admin.getByLabel("Full name").fill("Sam Sessions");
+    await admin.getByLabel("Email").fill(address);
+    await admin.getByRole("button", { name: "Add user" }).click();
+  };
+  await addUser(email);
+  const temporary = async () =>
+    (
+      await admin
+        .getByRole("status")
+        .filter({ hasText: /temporary password/i })
+        .innerText()
+    ).match(/(\w{4}-\w{4}-\w{4}-\w{4})/)![1];
+  const first = await temporary();
+  await addUser(email.toUpperCase());
+  await expect(admin.getByText("A user with this email already exists.")).toBeVisible();
+
+  const { page: laptop } = await newPage(browser);
+  const { page: phone } = await newPage(browser);
+  const change = async (page: Page, current: string, next: string) => {
+    await page.getByLabel("Current password").fill(current);
+    await page.getByLabel("New password", { exact: true }).fill(next);
+    await page.getByLabel("Repeat new password").fill(next);
+    await page.getByRole("button", { name: "Change password" }).click();
+  };
+  await signIn(laptop, email, first);
+  await expect(laptop).toHaveURL(/change-password/);
+  await change(laptop, first, "first-own-password-1");
+  await expect(laptop).toHaveURL(/dashboard/);
+  await signIn(phone, email, "first-own-password-1");
+  await expect(phone).toHaveURL(/dashboard/);
+
+  // A new password signs out the other device and keeps this one.
+  await laptop.goto("/settings");
+  await change(laptop, "not-my-password-1", "second-own-password-2");
+  await expect(laptop.getByText("The current password is not correct.")).toBeVisible();
+  await change(laptop, "first-own-password-1", "second-own-password-2");
+  await expect(laptop.getByText("Other devices have been signed out.")).toBeVisible();
+  await phone.goto("/dashboard");
+  await expect(phone).toHaveURL(/login/);
+  await laptop.goto("/dashboard");
+  await expect(laptop).toHaveURL(/dashboard/);
+
+  // A copy of the cookie is useless after signing out.
+  const copy = await laptop.context().cookies();
+  await laptop.getByRole("button", { name: "Sign out" }).click();
+  await expect(laptop).toHaveURL(/login/);
+  await laptop.context().addCookies(copy);
+  await laptop.goto("/dashboard");
+  await expect(laptop).toHaveURL(/login/);
+
+  // A reset ends the session and brings back the forced change.
+  await signIn(phone, email, "second-own-password-2");
+  await expect(phone).toHaveURL(/dashboard/);
+  await admin.goto("/administration");
+  await admin
+    .getByRole("row", { name: new RegExp(email) })
+    .getByRole("link")
+    .click();
+  await admin.getByRole("button", { name: "Reset password" }).click();
+  await expect(admin.getByRole("status").filter({ hasText: "Temporary" })).toBeVisible();
+  const second = await temporary();
+  await phone.goto("/dashboard");
+  await expect(phone).toHaveURL(/login/);
+  await signIn(phone, email, second);
+  await expect(phone).toHaveURL(/change-password/);
+});

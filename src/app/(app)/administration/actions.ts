@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
@@ -7,7 +8,7 @@ import { withUser } from "@/lib/db";
 import { databaseMessage } from "@/lib/form-error";
 import { CHECKED_ACTIONS, PERMISSION_ROWS as AREAS } from "@/lib/modules";
 import { temporaryPassword } from "@/lib/password";
-import { adminClient } from "@/lib/supabase/server";
+import { hashPassword } from "@/lib/password-hash";
 import type { FormState } from "@/lib/utils";
 
 const role = z.enum(["super_admin", "admin", "viewer"]);
@@ -30,21 +31,16 @@ export async function createUser(_: FormState, data: FormData): Promise<FormStat
     return { error: "Only a Super Admin can create a Super Admin." };
 
   const password = temporaryPassword();
-  const auth = adminClient().auth.admin;
-  const { data: created, error } = await auth.createUser({ email, password, email_confirm: true });
-  if (error || !created.user) {
-    if (error?.code === "email_exists") return { error: "A user with this email already exists." };
-    console.error("user creation failed", error);
-    return { error: "The user could not be created. Try again." };
-  }
-  const id = created.user.id;
+  const hash = await hashPassword(password);
   try {
-    await withUser(
-      actor.id,
-      (tx) => tx`insert into profiles ${tx({ id, email, full_name: fullName, role_key: roleKey })}`,
-    );
+    await withUser(actor.id, async (tx) => {
+      const id = randomUUID();
+      await tx`insert into profiles ${tx({ id, email, full_name: fullName, role_key: roleKey })}`;
+      await tx`select set_password(${id}, ${hash})`;
+    });
   } catch (cause) {
-    await auth.deleteUser(id); // Do not leave a sign-in without a profile behind.
+    if ((cause as { constraint_name?: string }).constraint_name === "profiles_email_key")
+      return { error: "A user with this email already exists." };
     return { error: databaseMessage(cause) };
   }
   revalidatePath("/administration");
@@ -77,11 +73,6 @@ export async function updateUser(userId: string, _: FormState, data: FormData): 
   } catch (cause) {
     return { error: databaseMessage(cause) };
   }
-  // The profile check already blocks an inactive user. The ban also stops new sign-ins.
-  const { error } = await adminClient().auth.admin.updateUserById(id, {
-    ban_duration: active ? "none" : "876000h",
-  });
-  if (error) console.error("sign-in status update failed", error);
   revalidatePath("/", "layout");
   return { success: "User saved." };
 }
@@ -91,20 +82,16 @@ export async function resetPassword(userId: string): Promise<FormState> {
   const id = z.uuid().parse(userId);
   if (id === actor.id) return { error: "Change your own password under Settings." };
   const password = temporaryPassword();
+  const hash = await hashPassword(password);
   const name = await withUser(actor.id, async (tx) => {
     const [target] = await tx`select full_name, role_key from profiles where id = ${id}`;
     if (!target || (target.role_key === "super_admin" && actor.roleKey !== "super_admin"))
       return null;
-    await tx`update profiles set must_change_password = true where id = ${id}`;
+    await tx`select set_password(${id}, ${hash})`;
     await tx`select write_audit('password_reset', 'profiles', ${id}, '{}')`;
     return target.full_name as string;
   });
   if (!name) return { error: "Only a Super Admin can reset a Super Admin's password." };
-  const { error } = await adminClient().auth.admin.updateUserById(id, { password });
-  if (error) {
-    console.error("password reset failed", error);
-    return { error: "The password could not be reset. Try again." };
-  }
   return {
     success: `Temporary password for ${name}: ${password}. Copy it now: it is not shown again.`,
   };

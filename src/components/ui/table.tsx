@@ -11,7 +11,7 @@ export function ListTable({
   children: React.ReactNode;
 }) {
   return (
-    <Card className="overflow-x-auto p-0">
+    <Card className="relative overflow-x-auto p-0">
       <table className="w-full min-w-2xl text-left">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-navy-800 text-white">

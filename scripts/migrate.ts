@@ -1,12 +1,13 @@
-// Applies supabase/migrations in order, each in its own transaction.
+// Applies database/migrations in order, each in its own transaction.
 import { readdirSync, readFileSync } from "node:fs";
 import postgres from "postgres";
+import { databaseUrl } from "../src/lib/database-url";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set. See .env.example.");
 
-const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {} });
-const dir = new URL("../supabase/migrations/", import.meta.url);
+const sql = postgres(databaseUrl(url), { max: 1, prepare: false, onnotice: () => {} });
+const dir = new URL("../database/migrations/", import.meta.url);
 
 try {
   await sql`create schema if not exists nexus`;

@@ -51,7 +51,9 @@ Everything else runs through server-rendered pages and these server actions:
 `withSystem` skips step 3. Use it only where no user exists, such as sign-in limits and synchronization, or for
 saved credentials after a permission check.
 
-The `nexus` schema is not exposed by Supabase's Data API, session cookies cannot be read by scripts, and
+Passwords are stored as salted scrypt hashes. A session is a random token in a cookie that scripts cannot read; the database
+keeps only its SHA-256. It ends after 7 days without use, after 30 days at most, on sign-out, on a password change and when a
+person is made inactive. The app role can read neither passwords nor sessions. The Neon Data API must stay off, and
 no key reaches the browser. `integration_credentials` is unreadable by the app role by design. The AI key in it is
 encrypted with `CREDENTIALS_KEY`, and only its last four characters are ever shown.
 The Microsoft client secret and sign-ins are encrypted the same way. Sign-ins use PKCE and a one-time state.

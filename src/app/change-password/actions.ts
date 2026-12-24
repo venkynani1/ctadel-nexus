@@ -5,7 +5,8 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { withSystem, withUser } from "@/lib/db";
 import { newPassword } from "@/lib/password";
-import { adminClient, passwordCheckClient, sessionClient } from "@/lib/supabase/server";
+import { hashPassword } from "@/lib/password-hash";
+import { checkPassword, startSession } from "@/lib/session";
 import type { FormState } from "@/lib/utils";
 
 const input = z
@@ -28,33 +29,15 @@ export async function changePassword(_: FormState, data: FormData): Promise<Form
   );
   if (!limit.ok) return { error: "Too many attempts. Wait 15 minutes and try again." };
 
-  const check = passwordCheckClient();
-  const { error: wrong } = await check.auth.signInWithPassword({
-    email: user.email,
-    password: parsed.data.current,
-  });
-  if (wrong) return { error: "The current password is not correct." };
+  if (!(await checkPassword(user.email, parsed.data.current)))
+    return { error: "The current password is not correct." };
 
-  const { error } = await adminClient().auth.admin.updateUserById(user.id, {
-    password: parsed.data.password,
-  });
-  if (error) {
-    console.error("password change failed", error);
-    return { error: "The password could not be changed. Try again." };
-  }
+  const hash = await hashPassword(parsed.data.password);
   await withUser(user.id, async (tx) => {
-    await tx`select mark_password_changed()`;
+    await tx`select set_password(${user.id}, ${hash})`; // Also signs out every device.
     await tx`select write_audit('password_changed', 'session', ${user.id}, '{}')`;
   });
-
-  // Sign out everywhere else, then keep this visitor signed in with the new password.
-  await check.auth.signOut({ scope: "global" });
-  await (
-    await sessionClient()
-  ).auth.signInWithPassword({
-    email: user.email,
-    password: parsed.data.password,
-  });
+  await startSession(user.id);
   if (user.mustChangePassword) redirect("/dashboard");
   return { success: "Password changed. Other devices have been signed out." };
 }

@@ -1,8 +1,7 @@
 # Local development
 
-You need Node.js 22 or later and a Supabase project **that is not the live one**. The
-[Supabase CLI](https://supabase.com/docs/guides/local-development) (`supabase start`, needs Docker) gives
-you one on your computer.
+You need Node.js 22 or later and a PostgreSQL 16 or later database **that is not the live one**, on your computer or in a
+separate Neon project. Its user must be allowed to create roles and bypass row-level security, as Neon's default user is.
 
 1. `npm install`
 2. Copy `.env.example` to `.env.local` and fill it in. Set `APP_URL=http://localhost:3000`.
@@ -45,5 +44,5 @@ Carlito and Liberation Sans (SIL Open Font License), cut down to Latin, Greek an
 
 ## Changing the database
 
-Add a new numbered file to `supabase/migrations`; never edit one that has been applied. Every new
+Add a new numbered file to `database/migrations`; never edit one that has been applied. Every new
 table needs row-level security: a test fails if one is missing.

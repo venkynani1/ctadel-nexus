@@ -1,5 +1,8 @@
 import { afterAll, describe, expect, it } from "vitest";
+import type { TransactionSql } from "postgres";
+import { databaseUrl } from "@/lib/database-url";
 import { ACTIONS, PERMISSION_AREAS } from "@/lib/modules";
+import { hashPassword, passwordMatches } from "@/lib/password-hash";
 import { addAttendance } from "./attendance-fixture";
 import { actAs, actAsOwner, addUser, inTransaction, refused, sql } from "./db";
 
@@ -21,8 +24,16 @@ describe("schema", () => {
     const [secret] = await sql`
       select has_table_privilege('nexus_app', 'nexus.integration_credentials', 'select') as credentials,
              has_table_privilege('nexus_app', 'nexus.rate_limits', 'select') as limits,
+             has_table_privilege('nexus_app', 'nexus.passwords', 'select, insert, update, delete') as passwords,
+             has_table_privilege('nexus_app', 'nexus.sessions', 'select, insert, update, delete') as sessions,
              has_table_privilege('nexus_app', 'nexus.audit_logs', 'insert, update, delete') as log`;
-    expect(secret).toEqual({ credentials: false, limits: false, log: false });
+    expect(secret).toEqual({
+      credentials: false,
+      limits: false,
+      passwords: false,
+      sessions: false,
+      log: false,
+    });
     const views = await sql`select relname from pg_class
       where relnamespace = 'nexus'::regnamespace and relkind = 'v'
         and not coalesce(reloptions::text, '') like '%security_invoker=true%'`;
@@ -162,4 +173,76 @@ describe("administration guards", () => {
         (await tx`select hit_rate_limit('test:bucket', 2, '15 minutes') as ok`)[0].ok;
       expect([await hit(), await hit(), await hit()]).toEqual([true, true, false]);
     }));
+});
+
+describe("passwords and sessions", () => {
+  const HASH = "scrypt$1$1$1$c2FsdA$a2V5";
+  const signedIn = async (tx: TransactionSql, id: string) => {
+    await tx`insert into sessions (token_hash, user_id) values (sha256(${id}::text::bytea), ${id})`;
+  };
+  const sessions = (tx: TransactionSql, id: string) =>
+    tx`select 1 from sessions where user_id = ${id}`;
+
+  it("signs out everywhere when a password changes, and clears the temporary mark", () =>
+    inTransaction(async (tx) => {
+      const viewer = await addUser(tx, "viewer");
+      await signedIn(tx, viewer);
+      await actAs(tx, viewer);
+      await tx`select set_password(${viewer}, ${HASH})`;
+      await actAsOwner(tx);
+      expect(await sessions(tx, viewer)).toHaveLength(0);
+      const [p] = await tx`select must_change_password as m from profiles where id = ${viewer}`;
+      expect(p.m).toBe(false);
+    }));
+
+  it("lets only the right people set someone else's password", () =>
+    inTransaction(async (tx) => {
+      const boss = await addUser(tx, "super_admin");
+      const admin = await addUser(tx, "admin");
+      const viewer = await addUser(tx, "viewer");
+      const set = (id: string) => (s: TransactionSql) => s`select set_password(${id}, ${HASH})`;
+      await actAs(tx, admin);
+      expect(await refused(tx, set(viewer))).toMatch(/do not have permission/);
+      await actAsOwner(tx);
+      await tx`insert into user_permissions values (${admin}, 'administration', 'edit', true)`;
+      await actAs(tx, admin);
+      expect(await refused(tx, set(boss))).toMatch(/do not have permission/);
+      await set(viewer)(tx);
+      await actAsOwner(tx);
+      const [p] = await tx`select must_change_password as m from profiles where id = ${viewer}`;
+      expect(p.m).toBe(true);
+      await tx`select set_config('nexus.user_id', '', true), set_config('role', 'nexus_app', true)`;
+      expect(await refused(tx, set(viewer))).toMatch(/do not have permission/);
+    }));
+
+  it("signs someone out at once when they are made inactive", () =>
+    inTransaction(async (tx) => {
+      const boss = await addUser(tx, "super_admin");
+      const viewer = await addUser(tx, "viewer");
+      await signedIn(tx, viewer);
+      await actAs(tx, boss);
+      await tx`update profiles set is_active = false where id = ${viewer}`;
+      await actAsOwner(tx);
+      expect(await sessions(tx, viewer)).toHaveLength(0);
+    }));
+});
+
+describe("password hashing", () => {
+  it("accepts only the right password, and salts every hash", async () => {
+    const [a, b] = await Promise.all([
+      hashPassword("correct horse 1"),
+      hashPassword("correct horse 1"),
+    ]);
+    expect(a).not.toBe(b);
+    expect(await passwordMatches("correct horse 1", a)).toBe(true);
+    expect(await passwordMatches("correct horse 2", a)).toBe(false);
+    expect(await passwordMatches("anything", undefined)).toBe(false);
+  });
+
+  it("checks the database's certificate unless it runs on this computer", () => {
+    expect(databaseUrl("postgresql://u:p@ep-x-pooler.neon.tech/db?sslmode=require")).toContain(
+      "sslmode=verify-full",
+    );
+    expect(databaseUrl("postgres://u:p@localhost:5432/db")).not.toContain("sslmode");
+  });
 });

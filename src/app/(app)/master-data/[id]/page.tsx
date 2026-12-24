@@ -212,7 +212,7 @@ export default async function VersionPage({ params }: { params: Promise<{ id: st
         {of("new").length > 0 && (
           <Card>
             <CardTitle className="mb-3">New trainings</CardTitle>
-            <div className="max-h-[32rem] overflow-auto">
+            <div className="relative max-h-[32rem] overflow-auto">
               <table className="w-full min-w-2xl text-left">
                 <thead>
                   <tr>

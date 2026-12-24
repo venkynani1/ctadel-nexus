@@ -3,9 +3,6 @@ import { z } from "zod";
 
 const schema = z.object({
   DATABASE_URL: z.string().startsWith("postgres"),
-  SUPABASE_URL: z.url(),
-  SUPABASE_PUBLISHABLE_KEY: z.string().min(20),
-  SUPABASE_SECRET_KEY: z.string().min(20),
   APP_URL: z.url(),
 });
 

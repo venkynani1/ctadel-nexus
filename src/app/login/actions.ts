@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { withSystem, withUser } from "@/lib/db";
-import { sessionClient } from "@/lib/supabase/server";
+import { checkPassword, endSession, startSession } from "@/lib/session";
 import type { FormState } from "@/lib/utils";
 
 const credentials = z.object({
@@ -29,27 +29,19 @@ export async function signIn(_: FormState, data: FormData): Promise<FormState> {
   if (!limits.by_ip || !limits.by_account)
     return { error: "Too many attempts. Wait 15 minutes and try again." };
 
-  const supabase = await sessionClient();
-  const { data: session, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error || !session.user) {
+  const userId = await checkPassword(email, password);
+  if (!userId) {
     await withSystem(
       (tx) => tx`select write_audit('login_failed', 'session', null, ${tx.json({ email })})`,
     );
     return REJECTED;
   }
-  const active = await withUser(session.user.id, async (tx) => {
-    const [row] = await tx`select 1 from profiles where id = ${session.user.id} and is_active`;
-    if (row) await tx`select write_audit('login', 'session', ${session.user.id}, '{}')`;
-    return Boolean(row);
-  });
-  if (!active) {
-    await supabase.auth.signOut({ scope: "local" });
-    return REJECTED;
-  }
+  await startSession(userId);
+  await withUser(userId, (tx) => tx`select write_audit('login', 'session', ${userId}, '{}')`);
   redirect("/dashboard");
 }
 
 export async function signOut() {
-  await (await sessionClient()).auth.signOut({ scope: "local" });
+  await endSession();
   redirect("/login");
 }

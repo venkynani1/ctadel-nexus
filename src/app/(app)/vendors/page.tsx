@@ -88,7 +88,7 @@ export default async function VendorsPage({ searchParams }: Props) {
           </EmptyState>
         </Card>
       ) : (
-        <Card className="overflow-x-auto p-0">
+        <Card className="relative overflow-x-auto p-0">
           <table className="w-full min-w-2xl text-left">
             <caption className="sr-only">Vendors</caption>
             <thead className="bg-navy-800 text-white">

@@ -109,7 +109,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
               submit="Save permissions"
               pendingLabel="Saving…"
             >
-              <div className="overflow-x-auto">
+              <div className="relative overflow-x-auto">
                 <table className="w-full min-w-3xl text-left">
                   <thead>
                     <tr className="border-b border-line">

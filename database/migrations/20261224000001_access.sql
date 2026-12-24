@@ -1,6 +1,6 @@
 -- Access control, audit trail and system tables.
 --
--- Everything lives in the `nexus` schema, which Supabase's Data API does not expose.
+-- Everything lives in the `nexus` schema.
 -- The server connects as the database owner and switches to `nexus_app` for each request,
 -- so row-level security always applies to work done on behalf of a user.
 
@@ -44,7 +44,7 @@ create table nexus.role_permissions (
 );
 
 create table nexus.profiles (
-  id uuid primary key references auth.users (id) on delete restrict,
+  id uuid primary key default gen_random_uuid(),
   email text not null,
   full_name text not null check (length(trim(full_name)) between 1 and 120),
   role_key text not null references nexus.roles (key),

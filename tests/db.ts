@@ -30,7 +30,6 @@ export async function inTransaction(work: (tx: TransactionSql) => Promise<void>)
 
 export async function addUser(tx: TransactionSql, role: string) {
   const id = randomUUID();
-  await tx`insert into auth.users (id) values (${id})`;
   await tx`insert into profiles (id, email, full_name, role_key)
            values (${id}, ${`${id}@example.test`}, ${`Test ${role}`}, ${role})`;
   return id;

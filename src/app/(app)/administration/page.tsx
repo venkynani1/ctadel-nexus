@@ -20,7 +20,7 @@ export default async function UsersPage() {
   }));
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[1fr_22rem]">
-      <Card className="overflow-x-auto p-0">
+      <Card className="relative overflow-x-auto p-0">
         <table className="w-full text-left">
           <caption className="sr-only">Users</caption>
           <thead className="bg-navy-800 text-white">

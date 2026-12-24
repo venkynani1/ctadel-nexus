@@ -49,7 +49,7 @@ export function VendorPicker({ action, vendors, show }: Props) {
       {[...picked].map((id) => (
         <input key={id} type="hidden" name="contact" value={id} />
       ))}
-      <div className="max-h-[36rem] overflow-auto rounded-lg border border-line">
+      <div className="relative max-h-[36rem] overflow-auto rounded-lg border border-line">
         <table className="w-full min-w-4xl text-left">
           <caption className="sr-only">Vendor comparison</caption>
           <thead className="sticky top-0 bg-navy-800 text-white">

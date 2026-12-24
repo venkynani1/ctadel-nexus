@@ -14,7 +14,7 @@ const TABS = [
 export function AdminTabs() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Administration" className="mb-5 flex gap-1 overflow-x-auto">
+    <nav aria-label="Administration" className="mb-5 flex gap-1 relative overflow-x-auto">
       {TABS.map((tab) => {
         const active =
           tab.href === "/administration"

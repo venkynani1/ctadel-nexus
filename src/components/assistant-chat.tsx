@@ -147,7 +147,7 @@ function Records({ result: r }: { result: LookupResult }) {
         </p>
       ))}
       {r.rows.length > 0 && (
-        <div className="mt-3 max-h-96 overflow-auto">
+        <div className="mt-3 relative max-h-96 overflow-auto">
           <table className="w-full min-w-2xl text-left text-sm">
             <thead className="sticky top-0 bg-white">
               <tr>

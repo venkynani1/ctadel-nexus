@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { withUser } from "./db";
-import { sessionClient } from "./supabase/server";
+import { sessionUserId } from "./session";
 import type { Action, Area, Permissions } from "./modules";
 
 export type CurrentUser = {
@@ -15,10 +15,9 @@ export type CurrentUser = {
   permissions: Permissions;
 };
 
-/** The signed-in, active user, or null. Verified with the auth server on every request. */
+/** The signed-in, active user, or null. Checked in the database on every request. */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const { data } = await (await sessionClient()).auth.getUser();
-  const id = data.user?.id;
+  const id = await sessionUserId();
   if (!id) return null;
 
   return withUser(id, async (tx) => {

@@ -184,7 +184,7 @@ export function ReportReview({
 
       <Card className="min-w-0">
         <CardTitle className="mb-3">By category</CardTitle>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-xl text-left">
             <thead>
               <tr>

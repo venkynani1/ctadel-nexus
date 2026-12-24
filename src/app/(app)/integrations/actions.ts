@@ -34,7 +34,7 @@ import { MicrosoftError, startSignIn } from "@/lib/microsoft/oauth";
 import { checkWorkbook, synchronize, testDrive, workbookSources } from "@/lib/microsoft/sync";
 import { formMapping, pullResponses } from "@/lib/microsoft/forms";
 import { FileError } from "@/lib/source-file";
-import { cookieOptions } from "@/lib/supabase/cookies";
+import { cookieOptions } from "@/lib/cookies";
 import { FILE_TOO_LARGE, MAX_FILE_BYTES, type FormState } from "@/lib/utils";
 import { WORKBOOK_NAMES, type WorkbookKind } from "@/lib/workbook";
 import { SIGN_IN_COOKIE } from "./sign-in-cookie";

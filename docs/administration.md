@@ -39,4 +39,4 @@ a document and it can be restored. Nothing is deleted. The page shows how much o
 Admins can view and export vendors and see rates. Allow more under Role permissions or for one person.
 
 Keep two Super Admins, so one lost password does not lock the team out. If both are lost, reset one
-password in the Supabase dashboard under Authentication > Users.
+password from a computer set up as in [Deployment](deployment.md), step 2: `npm run reset-password -- name@example.com`.

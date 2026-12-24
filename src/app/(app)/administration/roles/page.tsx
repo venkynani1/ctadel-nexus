@@ -28,7 +28,7 @@ export default async function RolesPage() {
             <p>Always has every permission. This cannot be changed.</p>
           ) : (
             <RoleForm editable={editable} action={saveRole.bind(null, role.key)}>
-              <div className="overflow-x-auto">
+              <div className="relative overflow-x-auto">
                 <table className="w-full min-w-xl text-left">
                   <thead>
                     <tr className="border-b border-line">

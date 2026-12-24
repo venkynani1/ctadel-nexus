@@ -117,8 +117,8 @@ export default async function DocumentsPage({ searchParams }: Props) {
       <Pager path="/documents" q={q} page={page} more={items.length > PAGE} params={kept} />
       {database !== null && (
         <p className="mt-6 text-sm text-muted">
-          The database, which also holds the files, uses {fileSize(database)}. The free Supabase
-          plan allows 500 MB.
+          The database, which also holds the files, uses {fileSize(database)}. The free Neon plan
+          allows 1 GB.
         </p>
       )}
     </>

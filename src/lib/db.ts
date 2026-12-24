@@ -1,12 +1,13 @@
 import "server-only";
 import postgres, { type TransactionSql } from "postgres";
+import { databaseUrl } from "./database-url";
 import { env } from "./env";
 
 const globalForDb = globalThis as unknown as { nexusSql?: postgres.Sql };
 
 function client() {
   // prepare: false keeps this working through a transaction-mode connection pooler.
-  return (globalForDb.nexusSql ??= postgres(env().DATABASE_URL, {
+  return (globalForDb.nexusSql ??= postgres(databaseUrl(env().DATABASE_URL), {
     max: 5,
     idle_timeout: 20,
     connect_timeout: 10,

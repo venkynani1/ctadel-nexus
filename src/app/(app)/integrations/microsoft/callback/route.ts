@@ -11,7 +11,7 @@ import {
   signInState,
   type SignInState,
 } from "@/lib/microsoft/oauth";
-import { cookieOptions } from "@/lib/supabase/cookies";
+import { cookieOptions } from "@/lib/cookies";
 import { SIGN_IN_COOKIE } from "../../sign-in-cookie";
 
 const same = (a: string, b: string) =>
