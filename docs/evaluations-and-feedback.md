@@ -27,8 +27,9 @@ new, changed or missing. Nothing is saved until you confirm.
 
 1. Training Feedback lists the trainings of the Metrics workbook that have ratings. Choose one. Its figures come only from
    that batch.
-2. The comments box starts with lines written from the ratings, such as "Participants rated the training 4.8 out of 5
-   overall." The app never makes up what participants said. Change the lines, or paste participants' own comments. Tidy with
+2. The comments box starts with lines written from the ratings in the participants' view, such as "Participants were very
+   satisfied with the training as a whole." 4.5 and above reads as excellent, 4 as good, 3 as satisfactory. The app never makes
+   up details or quotes. Change the lines, or paste participants' own comments. Improve with
    AI is optional; compare its result with the originals.
 3. Download Word or PDF. The report is not stored, so changed comments are gone when you leave the page.
 
