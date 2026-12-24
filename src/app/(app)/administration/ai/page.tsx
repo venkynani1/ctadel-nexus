@@ -63,7 +63,9 @@ export default async function AiSettings() {
         )}
         <p className="mt-4 text-muted">
           Requirement text and files that people choose to read with AI are sent to this provider,
-          which may charge for each request. Vendor lists, rates and user details are not sent.
+          which may charge for each request. The AI Assistant also sends the question, the names of
+          accounts and vendors, and the records it needs for an answer. These can include trainer
+          names, scores and vendor rates, if the person asking may see them.
         </p>
       </Card>
       {manage && (
