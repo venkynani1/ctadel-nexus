@@ -26,8 +26,7 @@ screenshots that people choose to read, comments they choose to tidy, and traini
 provider. The default model, `claude-opus-5-6`, requires the provider to keep requests for 30 days.
 
 **Audit log.** Administration > Audit log can be filtered by area, person, date and text, and exported to Excel (up to 10,000 rows).
-An import is logged as one entry with its
-counts.
+An import of a workbook or of feedback comments is logged as one entry with its counts, without the comments.
 
 Keep two Super Admins, so one lost password does not lock the team out. If both are lost, reset one
 password from a computer set up as in [Local development](local-development.md), with the live `DATABASE_URL`: `npm run reset-password -- name@example.com`.

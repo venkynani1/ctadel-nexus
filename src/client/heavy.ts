@@ -32,6 +32,10 @@ export const heavy = {
     const { parseWorkbook } = await import("@/lib/workbook-import");
     return parseWorkbook(data);
   },
+  async readCommentReport(data: Uint8Array) {
+    const { readCommentReport } = await import("@/lib/comment-report");
+    return readCommentReport(data);
+  },
   async readSource(data: Uint8Array, name: string) {
     const { readSource } = await import("@/lib/source-file");
     return readSource(data, name);
@@ -62,10 +66,14 @@ export const heavy = {
         ),
     });
   },
-  async makeFeedback(form: Record<string, unknown>, training: FeedbackFields | null) {
+  async makeFeedback(
+    form: Record<string, unknown>,
+    training: FeedbackFields | null,
+    imported: string[],
+  ) {
     await withTemplates();
     const { makeFeedback } = await import("@/lib/documents/make-feedback");
-    return makeFeedback(form, training);
+    return makeFeedback(form, training, imported);
   },
   async makeEvaluation(form: Record<string, unknown>) {
     await withTemplates();

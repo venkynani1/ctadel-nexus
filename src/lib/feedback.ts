@@ -12,6 +12,11 @@ export type FeedbackFields = {
   score_overall: number | null;
 };
 
+/** Typed comments as they are saved. Version 0 means none were saved yet. */
+export type TypedComments = { comments: string; version: number };
+/** A comment from the feedback automation's report, word for word. */
+export type ImportedComment = { id: string; body: string; in_report: boolean };
+
 /** The average of the three scores, or null while one is missing. */
 export function averageScore(
   f: Pick<FeedbackFields, "score_admin" | "score_material" | "score_trainer">,

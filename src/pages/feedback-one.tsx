@@ -1,5 +1,6 @@
 import { Missing } from "@/components/missing";
-import type { FeedbackFields } from "@/lib/feedback";
+import type { ImportedComment, TypedComments } from "@/lib/feedback";
+import type { Batch } from "@/components/upload-comments";
 import type { PageProps } from "@/client/page";
 import { BackLink } from "@/components/back-link";
 import { FeedbackDownload } from "@/components/feedback-download";
@@ -10,10 +11,15 @@ export const title = "Feedback report";
 
 type Data = {
   ai: { connected: boolean };
-  training: (FeedbackFields & { id: string; account: string | null }) | null;
+  training: Batch | null;
+  typed: TypedComments | null;
+  imported: ImportedComment[];
 };
 
-export default function FeedbackReportPage({ data: { ai, training }, user }: PageProps<Data>) {
+export default function FeedbackReportPage({
+  data: { ai, training, typed, imported },
+  user,
+}: PageProps<Data>) {
   if (!training) return <Missing />;
   return (
     <>
@@ -24,7 +30,13 @@ export default function FeedbackReportPage({ data: { ai, training }, user }: Pag
           <ReportFacts f={training} />
         </Card>
         <Card>
-          <FeedbackDownload aiReady={ai.connected} preparedBy={user.fullName}>
+          <FeedbackDownload
+            aiReady={ai.connected}
+            preparedBy={user.fullName}
+            batch={training}
+            typed={typed}
+            imported={imported}
+          >
             <input type="hidden" name="training" value={training.id} />
           </FeedbackDownload>
         </Card>

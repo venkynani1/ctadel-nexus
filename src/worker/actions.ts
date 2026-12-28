@@ -538,6 +538,37 @@ export const ACTIONS_BY_NAME: Record<string, Action> = {
           };
     },
   },
+  /** The database checks the permission, the title and the batch again, and adds all or nothing. */
+  "import-comments": {
+    need: ["training_feedback.create"],
+    async run(form, c) {
+      const { results } = await as(c, this.need, [
+        value(sql`select import_comments(${target(form)}::uuid, ${form.get("campaign") ?? ""},
+          ${form.get("training") ?? ""}, ${form.get("rows") ?? "[]"}::jsonb,
+          ${form.get("confirmed") === "true"}::boolean)`),
+      ]);
+      return { counts: JSON.parse(results[0]) };
+    },
+  },
+  "save-comments": {
+    need: ["training_feedback.create"],
+    async run(form, c) {
+      const version = z.coerce.number().int().min(0).parse(form.get("version"));
+      const { results } = await as(c, this.need, [
+        value(sql`select save_typed_comments(${target(form)}::uuid, ${form.get("comments") ?? ""},
+          ${version}::int)`),
+      ]);
+      return { version: Number(results[0]) };
+    },
+  },
+  "show-comment": {
+    need: ["training_feedback.create"],
+    async run(form, c) {
+      const shown = form.get("shown") === "true";
+      await as(c, this.need, [sql`select show_comment(${target(form)}::uuid, ${shown}::boolean)`]);
+      return { done: true };
+    },
+  },
   /**
    * Asks the AI once about pairs of rows that may be one training, and keeps the answers. The browser
    * says which pairs. The rows themselves are read here, so nobody can put words in them.

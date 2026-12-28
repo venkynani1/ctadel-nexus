@@ -11,8 +11,15 @@ const read = <T extends z.ZodType>(schema: T, form: unknown): z.infer<T> => {
   return parsed.data;
 };
 
-/** `training` holds the figures of a chosen training, read again from the server just before. */
-export async function makeFeedback(form: Record<string, unknown>, training: FeedbackFields | null) {
+/**
+ * `training` holds the figures of a chosen training and `imported` its uploaded comments, both read
+ * again from the server just before.
+ */
+export async function makeFeedback(
+  form: Record<string, unknown>,
+  training: FeedbackFields | null,
+  imported: string[] = [],
+) {
   let fields: FeedbackFields;
   if (form.training) {
     if (!training) throw new DocumentError("This training is no longer in the workbook.");
@@ -22,19 +29,23 @@ export async function makeFeedback(form: Record<string, unknown>, training: Feed
     fields = { ...typed, score_overall: typed.score_overall ?? averageScore(typed) };
   }
   const { comments, prepared_by } = read(reportForm, form);
-  const [docx, pdf] = await feedbackDocuments({
-    course: fields.course_title,
-    startDate: fields.start_date,
-    endDate: fields.end_date,
-    trainer: fields.trainer_name,
-    participants: fields.participants,
-    admin: fields.score_admin,
-    material: fields.score_material,
-    delivery: fields.score_trainer,
-    overall: fields.score_overall,
-    comments,
-    preparedBy: prepared_by,
-    preparedOn: today(),
-  });
-  return formats.parse(form.format) === "pdf" ? pdf : docx;
+  const format = read(formats, form.format);
+  const [file] = await feedbackDocuments(
+    {
+      course: fields.course_title,
+      startDate: fields.start_date,
+      endDate: fields.end_date,
+      trainer: fields.trainer_name,
+      participants: fields.participants,
+      admin: fields.score_admin,
+      material: fields.score_material,
+      delivery: fields.score_trainer,
+      overall: fields.score_overall,
+      comments: [...comments, ...imported],
+      preparedBy: prepared_by,
+      preparedOn: today(),
+    },
+    [format],
+  );
+  return file;
 }

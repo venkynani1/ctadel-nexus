@@ -27,7 +27,9 @@ Everything is under `/api` and answers only this app. `src/worker/pages.ts` hold
 3. Changes need the header `x-nexus`, which other sites cannot send, and cookies are `HttpOnly`, `SameSite=Lax` and `Secure`.
 4. Workbooks are read in the browser, but the database checks every value, works out the fingerprints and the comparison
    itself, compares again on confirmation, and saves in one transaction. It keeps the original file.
-5. Private templates and logos are part of the server code and need a permission. None of them is a public file.
+5. A feedback report is read in the browser too. Only the chosen comments are sent, and no file. See
+   [Upload Comments](upload-comments.md).
+6. Private templates and logos are part of the server code and need a permission. None of them is a public file.
 
 **Passwords.** The browser runs scrypt (N=32768, r=8, p=3, as before) and sends its result over HTTPS, never the password. The
 database keeps the salt and a SHA-256 of that result, so a stolen copy is as slow to attack as before. Before the cutover in

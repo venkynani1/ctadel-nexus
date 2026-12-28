@@ -11,6 +11,7 @@ free plans of both.
 | --- | --- |
 | [Local development](docs/local-development.md) | Running and testing on your computer |
 | [Deployment](docs/deployment.md) | Cloudflare, the database update, going back |
+| [Upload Comments](docs/upload-comments.md) | Comments from the feedback automation's Excel report |
 | [Free plan report](docs/free-plan-report.md) | Measurements, limits, costs, tests and what is left |
 | [Vendor operations](docs/vendor-operations.md) | Requirements and enquiry emails |
 | [Evaluations and feedback](docs/evaluations-and-feedback.md) | Forms, reports and the Metrics import |

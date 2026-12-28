@@ -115,6 +115,9 @@ const SENTENCES: Record<string, string> = {
   enquiry_marked_sent: "marked a vendor email as sent",
   enquiry_sent_undone: "changed a sent vendor email back to a draft",
   ai_comments: "tidied participant comments with AI",
+  comments_saved: "saved typed feedback comments",
+  comment_left_out: "left an imported comment out of the feedback report",
+  comment_put_back: "put an imported comment back in the feedback report",
   workbook_imported: "imported a training workbook",
   report_source_changed: "changed the source of the training reports",
   report_statuses_changed: "changed how statuses count in reports",
@@ -151,6 +154,8 @@ export function describeAudit({ action, entity, details, subject, label }: Audit
   if (action === "file_made") return `made ${show(details.name)}`;
   if (action === "workbook_imported" && label && "new" in details)
     return `imported ${label}: ${details.new} new, ${details.changed} changed, ${details.missing} missing`;
+  if (action === "comments_imported")
+    return `imported ${show(details.added)} feedback comments for ${show(label)} from campaign ${show(details.campaign)}: ${show(details.selected)} selected, ${show(details.already)} already there, ${show(details.conflicting)} conflicting`;
   if (action === "sessions_revoked") return `signed ${show(subject)} out on every device`;
   if (action === "password_reset") return `reset the password of ${show(subject)}`;
   if (SENTENCES[action]) return SENTENCES[action] + (label ? `: ${label}` : "");

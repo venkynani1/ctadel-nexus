@@ -1,12 +1,12 @@
 import { auditFilters, AUDIT_ROWS, type AuditEntry } from "@/lib/audit";
 import { today } from "@/lib/dates";
-import type { FeedbackFields } from "@/lib/feedback";
+import type { FeedbackFields, ImportedComment } from "@/lib/feedback";
 import { base64, fromBase64 } from "@/lib/file-type";
 import { readPeriod, type ReportRow } from "@/lib/reports/figures";
 import type { Format } from "@/lib/reports/make";
 import { readParticipation } from "@/lib/reports/source";
 import type { RequirementValues } from "@/lib/requirement";
-import type { FormState } from "@/lib/utils";
+import { FILE_TOO_LARGE, MAX_FILE_BYTES, type FormState } from "@/lib/utils";
 import type { ParsedWorkbook } from "@/lib/workbook";
 import { WORKBOOK_NAMES, type WorkbookKind } from "@/lib/workbook-names";
 import { get, getBytes, post, safely, settle, type Answer } from "./api";
@@ -78,14 +78,20 @@ async function loadLogos(rows: ReportRow[], from: string) {
 }
 
 export async function makeFeedback(form: Form) {
-  const training = form.training
-    ? (
-        await get<{ training: FeedbackFields | null }>("page/feedback-one", {
-          id: String(form.training),
-        })
-      ).training
-    : null;
-  return made("training_feedback", await inBackground("makeFeedback", form, training));
+  const { training, imported } = form.training
+    ? await get<{ training: FeedbackFields | null; imported: ImportedComment[] }>(
+        "page/feedback-one",
+        { id: String(form.training) },
+      )
+    : { training: null, imported: [] };
+  const comments = imported.flatMap((c) => (c.in_report ? [c.body] : []));
+  return made("training_feedback", await inBackground("makeFeedback", form, training, comments));
+}
+
+/** Reads the automation's report in this browser. The file itself is not sent anywhere. */
+export async function readReportComments(file: File) {
+  if (file.size > MAX_FILE_BYTES) throw new Error(FILE_TOO_LARGE);
+  return inBackground("readCommentReport", await contents(file));
 }
 export const makeEvaluation = async (form: Form) =>
   made("trainer_evaluation", await inBackground("makeEvaluation", form));

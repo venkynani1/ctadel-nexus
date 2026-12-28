@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
 import { metricsWorkbook } from "../metrics-fixture";
 
 // Needs tests/e2e/fake-ai.mjs running and the app started with ANTHROPIC_BASE_URL=http://localhost:9100.
@@ -120,8 +121,7 @@ test("a feedback report shows the ratings and the pasted comments", async () => 
   const pdf = await download("Download PDF");
   expect(pdf.data.subarray(0, 5).toString()).toBe("%PDF-");
   await comments.fill("line\n".repeat(80));
-  await page.getByRole("button", { name: "Download PDF" }).click();
-  await expect(page.getByText(/lines too long for the one-page form/)).toBeVisible();
+  expect((await PDFDocument.load((await download("Download PDF")).data)).getPageCount()).toBe(2);
 });
 
 test("a training that is not in the workbook is typed in, and AI corrects its comments", async () => {

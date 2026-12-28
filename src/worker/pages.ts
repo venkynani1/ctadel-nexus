@@ -280,7 +280,35 @@ export const PAGES: Record<string, Page> = {
   },
   "feedback-one": {
     need: ["training_feedback.create"],
-    queries: (q) => ({ ai: aiStatus, training: one(ratedTrainings({ id: id(q) })) }),
+    queries: (q) => ({
+      ai: aiStatus,
+      training: one(ratedTrainings({ id: id(q) })),
+      typed: one(
+        sql`select comments, version from feedback_typed_comments where batch_id = ${id(q)}::uuid`,
+      ),
+      imported: list(sql`select id, body, in_report from feedback_comments
+        where batch_id = ${id(q)}::uuid order by position`),
+    }),
+  },
+  /** What is already saved from one campaign, to compare a report with before anything is sent. */
+  "feedback-campaign": {
+    need: ["training_feedback.create"],
+    queries: (q) => {
+      const campaign = q.get("campaign") ?? "";
+      return {
+        linked: one(sql`
+          select b.id, b.course_title, a.name as account, b.start_date::text, b.end_date::text
+          from feedback_campaigns c join training_batches b on b.id = c.batch_id
+          left join account_names a on a.id = b.account_id where c.campaign_id = ${campaign}`),
+        saved: list(sql`select response_id as id, body as text from feedback_comments
+          where campaign_id = ${campaign} and batch_id = ${id(q)}::uuid`),
+        same_title: value(sql`
+          select count(*)::int from training_batches b join training_batches mine on mine.id = ${id(q)}::uuid
+          where b.id <> mine.id and lower(squash(b.course_title)) = lower(squash(mine.course_title))
+            and b.source = 'ctadel_metrics' and b.archived_at is null
+            and b.id not in (select trainings_gone_from_file())`),
+      };
+    },
   },
   "feedback-new": { need: ["training_feedback.create"], queries: () => ({ ai: aiStatus }) },
   evaluation: { need: ["trainer_evaluation.view"], queries: none },

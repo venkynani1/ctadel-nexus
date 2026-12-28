@@ -1,9 +1,11 @@
 import { strFromU8, unzipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
 import { afterAll, describe, expect, it } from "vitest";
 import { dateRange } from "@/lib/dates";
 import { feedbackTrend } from "@/lib/dashboard";
 import { evaluationDocx } from "@/lib/documents/evaluation";
 import { feedbackDocuments, score, type FeedbackData } from "@/lib/documents/feedback";
+import { makeFeedback } from "@/lib/documents/make-feedback";
 import { fileName, templateFile } from "@/lib/documents/template";
 import { readEvaluation, type EvaluationData } from "@/lib/evaluation";
 import { averageScore, manualForm, splitComments } from "@/lib/feedback";
@@ -127,17 +129,64 @@ describe("Word forms", () => {
     expect(documentXml(word.data).split("The labs were useful.").length).toBe(3);
   });
 
-  it("feedback: the comment box grows, and too much text is refused instead of cut", async () => {
-    const [long] = await feedbackDocuments({ ...feedback, comments: Array(25).fill("Good.") });
-    expect(
-      Math.max(
-        ...[...documentXml(long.data).matchAll(/height:([\d.]+)pt/g)].map((m) => Number(m[1])),
-      ),
-    ).toBeGreaterThan(168);
-    await expect(
-      feedbackDocuments({ ...feedback, comments: Array(60).fill("Good.") }),
-    ).rejects.toThrow(/lines too long for the one-page form/);
-    await expect(feedbackDocuments({ ...feedback, comments: ["Great 👍"] })).rejects.toThrow("👍");
+  it("feedback: the comment box grows, and more comments go on pages after the form", async () => {
+    const heights = (docx: Uint8Array) =>
+      [...documentXml(docx).matchAll(/height:([\d.]+)pt/g)].map((m) => Number(m[1]));
+    const pages = async (pdf: Uint8Array) => (await PDFDocument.load(pdf)).getPageCount();
+    const [long, longPdf] = await feedbackDocuments({
+      ...feedback,
+      comments: Array(25).fill("Good."),
+    });
+    expect(Math.max(...heights(long.data))).toBeGreaterThan(168);
+    expect(documentXml(long.data)).not.toContain("continued");
+    expect(await pages(longPdf.data)).toBe(1);
+
+    const comments = Array.from({ length: 150 }, (_, i) => `Comment ${i + 1}.\nIts second line`);
+    const [word, pdf] = await feedbackDocuments({ ...feedback, comments });
+    const inWord = words(documentXml(word.data));
+    const inPdf = (await readSource(pdf.data, pdf.name)).text;
+    for (let i = 1; i <= 150; i++) {
+      expect(inWord).toContain(`Comment ${i}.`);
+      expect(inPdf.split(new RegExp(`Comment ${i}\\.`)).length).toBe(2);
+    }
+    expect(inWord).toContain("comments, continued");
+    expect(await pages(pdf.data)).toBe(6);
+  });
+
+  it("feedback: one comment longer than the form starts on the next page", async () => {
+    const [word, pdf] = await feedbackDocuments({ ...feedback, comments: ["word ".repeat(1500)] });
+    expect(words(documentXml(word.data))).toContain("See the next page.");
+    expect((await PDFDocument.load(pdf.data)).getPageCount()).toBe(3);
+  });
+
+  it("feedback: Word shows every script, and the PDF says what it cannot show", async () => {
+    const d = { ...feedback, comments: ["Great 👍 நன்றி"] };
+    const [word] = await feedbackDocuments(d, ["docx"]);
+    expect(documentXml(word.data)).toContain("Great 👍 நன்றி");
+    await expect(feedbackDocuments(d, ["pdf"])).rejects.toThrow(/cannot show 👍.*Download Word/);
+  });
+
+  it("feedback: imported comments follow the typed ones, word for word", async () => {
+    const form = { training: "x", comments: "Typed", prepared_by: "Asha", format: "docx" };
+    const { data } = await makeFeedback(
+      form,
+      {
+        course_title: "Kafka",
+        trainer_name: null,
+        start_date: null,
+        end_date: null,
+        participants: null,
+        score_admin: null,
+        score_material: null,
+        score_trainer: null,
+        score_overall: null,
+      },
+      ["- <b>Imported</b>\nsecond line", "Same", "Same"],
+    );
+    const xml = documentXml(data);
+    expect(xml).toMatch(/>Typed<[\s\S]*>- &lt;b&gt;Imported&lt;\/b&gt;<\/w:t><w:br\/>/);
+    // Twice in the box, and again in its copy for older versions of Word.
+    expect(xml.split(">Same<").length).toBe(5);
   });
 
   it("formats scores, dates and file names", () => {
