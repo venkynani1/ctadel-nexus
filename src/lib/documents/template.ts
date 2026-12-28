@@ -1,10 +1,9 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { readTemplate } from "@/lib/platform";
 
 /** The cleared master files. They are part of the release, so an upload can never replace them. */
-export const templateFile = (name: string) => readFile(path.join(process.cwd(), "templates", name));
+export const templateFile = readTemplate;
 
 const escape = (value: string) =>
   value

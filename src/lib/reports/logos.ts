@@ -1,14 +1,12 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readTemplate } from "@/lib/platform";
 import type { Tx } from "../db";
 import { readLogo, type Logos } from "./deck";
 
-const LOGOS = join(process.cwd(), "templates/logos");
 /** Account logos from the team's own presentations, by account name in lower case. */
 const deckLogos = async (): Promise<Record<string, string>> =>
-  JSON.parse(await readFile(join(LOGOS, "logos.json"), "utf8"));
-const deckLogo = (file: string) => readFile(join(LOGOS, file));
+  JSON.parse((await readTemplate("logos/logos.json")).toString());
+const deckLogo = (file: string) => readTemplate(`logos/${file}`);
 
 /** An uploaded logo comes first, then the one from the presentations, under any joined spelling. */
 export async function accountLogos(tx: Tx, names: string[]): Promise<Logos> {

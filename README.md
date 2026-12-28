@@ -10,6 +10,7 @@ document storage were removed the same day at the team's request. The test repor
 | --- | --- |
 | [Local development](docs/local-development.md) | Running and testing on your computer |
 | [Deployment](docs/deployment.md) | Neon and Vercel, first Super Admin |
+| [Deployment on Cloudflare](docs/deployment-cloudflare.md) | Running the app on Cloudflare Workers |
 | [Vendor operations](docs/vendor-operations.md) | Requirements and enquiry emails |
 | [Evaluations and feedback](docs/evaluations-and-feedback.md) | Forms, reports and the Metrics import |
 | [Training reports](docs/training-reports.md) | Monthly and annual reports, report settings, accounts and logos |

@@ -25,11 +25,14 @@ export async function hashPassword(password: string) {
   return ["scrypt", N, R, P, salt.toString("base64url"), key.toString("base64url")].join("$");
 }
 
-const nobody = hashPassword(randomBytes(16).toString("hex"));
+// Made on first use: Workers allow no random values while the code is loading.
+let nobody: string | undefined;
 
 /** With no saved hash it does the same work, so the time taken does not reveal who has an account. */
 export async function passwordMatches(password: string, saved: string | undefined) {
-  const [, n, r, p, salt, key] = (saved ?? (await nobody)).split("$");
+  const [, n, r, p, salt, key] = (
+    saved ?? (nobody ??= await hashPassword(randomBytes(16).toString("hex")))
+  ).split("$");
   const actual = await derive(password, Buffer.from(salt, "base64url"), +n, +r, +p);
   return timingSafeEqual(actual, Buffer.from(key, "base64url")) && saved !== undefined;
 }

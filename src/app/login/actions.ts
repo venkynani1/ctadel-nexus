@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { withSystem, withUser } from "@/lib/db";
+import { visitorAddress } from "@/lib/platform";
 import { checkPassword, endSession, startSession } from "@/lib/session";
 import type { FormState } from "@/lib/utils";
 
@@ -21,7 +22,7 @@ export async function signIn(_: FormState, data: FormData): Promise<FormState> {
   if (!parsed.success) return REJECTED;
   const { email, password } = parsed.data;
 
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
+  const ip = visitorAddress(await headers());
   const [limits] = await withSystem(
     (tx) => tx`select hit_rate_limit(${`login:${ip}`}, 50, '15 minutes') as by_ip,
                       hit_rate_limit(${`login:${ip}:${email}`}, 8, '15 minutes') as by_account`,
