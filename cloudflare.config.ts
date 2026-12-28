@@ -7,6 +7,8 @@ export default defineConfig({
     compatibilityDate: "2026-12-28",
     compatibilityFlags: ["nodejs_compat"],
     observability: { enabled: true },
+    workersDev: true,
+    previewUrls: false,
     // The app itself is static and free without a limit. Only /api runs the Worker.
     assets: {
       notFoundHandling: "single-page-application",
