@@ -1,9 +1,8 @@
 import { validDay } from "./dates";
-import type { Tx } from "./db";
 
 export type AuditEntry = {
   id: string;
-  occurred_at: Date;
+  occurred_at: string;
   actor_email: string | null;
   /** The user a change was made to, when the entry is about a user. */
   subject: string | null;
@@ -98,33 +97,8 @@ export function auditFilters(params: Record<string, string | string[] | undefine
   };
 }
 
-/** Newest first. Row-level security limits the log to people who can view administration. */
-export function readAudit(
-  tx: Tx,
-  {
-    q = "",
-    area = "",
-    from = "",
-    to = "",
-    before = null as string | null,
-    limit = 50,
-  }: AuditFilters & { before?: string | null; limit?: number } = {},
-) {
-  const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
-  return tx<AuditEntry[]>`
-    select l.id::text, l.occurred_at, l.actor_email, l.action, l.entity, l.entity_id, l.details,
-           p.email as subject, audit_label(l.entity, l.entity_id) as label
-    from audit_logs l
-    left join profiles p on p.id::text = l.entity_id or p.id::text = l.details ->> 'user_id'
-    where (${before}::bigint is null or l.id < ${before}::bigint)
-      and (${area} = '' or l.entity = any(${AUDIT_AREAS[area]?.entities ?? []}))
-      and (${from} = '' or l.occurred_at >= (nullif(${from}, '')::date)::timestamp at time zone 'Asia/Kolkata')
-      and (${to} = '' or l.occurred_at < (nullif(${to}, '')::date + 1)::timestamp at time zone 'Asia/Kolkata')
-      and (${q} = '' or l.actor_email ilike ${like} or l.action ilike ${like}
-           or l.entity ilike ${like} or l.details::text ilike ${like} or p.email ilike ${like}
-           or l.entity_id in (select audit_matches(${like})))
-    order by l.id desc limit ${limit}`;
-}
+/** Enough for months of work. Narrow the dates to go further back. */
+export const AUDIT_ROWS = 10_000;
 
 /** Who did it. A failed sign-in has no user, so it shows the email that was typed. */
 export const auditActor = (e: AuditEntry) =>
@@ -177,6 +151,7 @@ export function describeAudit({ action, entity, details, subject, label }: Audit
   if (action === "file_made") return `made ${show(details.name)}`;
   if (action === "workbook_imported" && label && "new" in details)
     return `imported ${label}: ${details.new} new, ${details.changed} changed, ${details.missing} missing`;
+  if (action === "sessions_revoked") return `signed ${show(subject)} out on every device`;
   if (action === "password_reset") return `reset the password of ${show(subject)}`;
   if (SENTENCES[action]) return SENTENCES[action] + (label ? `: ${label}` : "");
   const what = ENTITIES[entity] ?? singular(entity.replaceAll("_", " "));

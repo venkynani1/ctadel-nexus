@@ -1,7 +1,4 @@
-"use client";
-
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { navigate } from "@/client/router";
 import { SelectField, useHydrated } from "./ui/form";
 
 /** Month and year. The figures below follow at once. */
@@ -10,17 +7,17 @@ export function PeriodPicker({
   years,
   month,
   year,
+  loading,
 }: {
   months: string[];
   years: number[];
   month: number | null;
   year: number;
+  loading: boolean;
 }) {
-  const router = useRouter();
   const ready = useHydrated();
-  const [loading, start] = useTransition();
   const go = (m: number | null, y: number) =>
-    start(() => router.push(`/training-reports?month=${m ?? "all"}&year=${y}`));
+    navigate(`/training-reports?month=${m ?? "all"}&year=${y}`);
   return (
     <fieldset
       disabled={!ready || loading}

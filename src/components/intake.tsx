@@ -1,7 +1,6 @@
-"use client";
-
 import { startTransition, useActionState, useState } from "react";
-import { createRequirement, readRequirement } from "@/app/(app)/vendor-enquiry/actions";
+import { action } from "@/client/api";
+import { readRequirement } from "@/client/files";
 import { BLANK, type RequirementValues } from "@/lib/requirement";
 import { cn, FILE_TOO_LARGE, MAX_FILE_BYTES } from "@/lib/utils";
 import { RequirementFields } from "./requirement-fields";
@@ -64,7 +63,7 @@ export function Intake({
             </p>
           ))}
           <ActionForm
-            action={createRequirement}
+            action={action("create-requirement")}
             submit="Save and write the email"
             pendingLabel="Saving…"
           >

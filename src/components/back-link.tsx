@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/client/router";
 
 export function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (

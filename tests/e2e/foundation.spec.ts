@@ -7,7 +7,7 @@ const VIEWER_PASSWORD = "a-long-viewer-password-1";
 async function signIn(page: Page, email: string, password: string) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
@@ -56,9 +56,9 @@ test("a user's whole life: created, restricted, given access, deactivated", asyn
   await expect(viewer).toHaveURL(/change-password/);
   await viewer.goto("/dashboard");
   await expect(viewer).toHaveURL(/change-password/);
-  await viewer.getByLabel("Current password").fill(temporary);
+  await viewer.getByLabel("Current password", { exact: true }).fill(temporary);
   await viewer.getByLabel("New password", { exact: true }).fill(VIEWER_PASSWORD);
-  await viewer.getByLabel("Repeat new password").fill(VIEWER_PASSWORD);
+  await viewer.getByLabel("Repeat new password", { exact: true }).fill(VIEWER_PASSWORD);
   await viewer.getByRole("button", { name: "Change password" }).click();
   await expect(viewer).toHaveURL(/dashboard/);
 
@@ -79,15 +79,31 @@ test("a user's whole life: created, restricted, given access, deactivated", asyn
     await expect(viewer).toHaveURL(/no-access/);
   }
 
+  // The server refuses by itself, whatever the page shows.
+  const headers = { "x-nexus": "1" };
+  const ask = async (path: string) => (await viewer.request.get(`/api/${path}`)).status();
   for (const [path, status] of [
-    ["/training-reports/file", 200],
-    ["/training-feedback/file", 403],
-    ["/trainer-evaluation/file", 403],
-  ] as const) {
-    const form = { month: "10", year: "2026", format: "excel" };
-    expect((await viewer.request.post(path, { form })).status()).toBe(status);
+    ["report-data", 200],
+    ["template?name=training-report.pptx", 200],
+    ["template?name=training-feedback.docx", 403],
+    ["template?name=trainer-evaluation.docx", 403],
+    ["template?name=logos/logos.json", 404],
+    ["template?name=../package.json", 404],
+    ["page/users", 403],
+    ["page/audit", 403],
+    ["audit-export", 403],
+    ["workbook?id=00000000-0000-4000-8000-000000000000", 403],
+    ["page/constructor", 404],
+  ] as const)
+    expect(await ask(path), path).toBe(status);
+  for (const name of ["create-user", "confirm-import", "save-ai", "save-role", "tidy-comments"]) {
+    const send = await viewer.request.post(`/api/do/${name}`, { headers, form: { id: "x" } });
+    expect(send.status() === 403 || "error" in (await send.json()), name).toBe(true);
   }
-  expect((await viewer.request.get("/administration/audit/export")).status()).toBe(403);
+  // A form on another site cannot send the header, so its request is refused.
+  expect((await viewer.request.post("/api/sign-out")).status()).toBe(403);
+  const foreign = { ...headers, origin: "https://example.com" };
+  expect((await viewer.request.post("/api/sign-out", { headers: foreign })).status()).toBe(403);
 
   await admin.goto("/administration");
   await admin
@@ -115,7 +131,8 @@ test("a user's whole life: created, restricted, given access, deactivated", asyn
   await admin.goto(`/administration/audit?q=${encodeURIComponent(viewerEmail)}`);
   await expect(admin.getByText(`added user ${viewerEmail} as viewer`)).toBeVisible();
   expect(problems).toEqual([]);
-  expect(viewerProblems).toEqual([]);
+  // The browser itself notes every refusal this test asks for.
+  expect(viewerProblems.filter((p) => !/status of (401|403|428)/.test(p))).toEqual([]);
 });
 
 test("the last Super Admin cannot be demoted, and role changes are kept", async ({ page }) => {
@@ -175,9 +192,9 @@ test("sessions end on sign-out, on a password change and on a reset", async ({ b
   const { page: laptop } = await newPage(browser);
   const { page: phone } = await newPage(browser);
   const change = async (page: Page, current: string, next: string) => {
-    await page.getByLabel("Current password").fill(current);
+    await page.getByLabel("Current password", { exact: true }).fill(current);
     await page.getByLabel("New password", { exact: true }).fill(next);
-    await page.getByLabel("Repeat new password").fill(next);
+    await page.getByLabel("Repeat new password", { exact: true }).fill(next);
     await page.getByRole("button", { name: "Change password" }).click();
   };
   await signIn(laptop, email, first);

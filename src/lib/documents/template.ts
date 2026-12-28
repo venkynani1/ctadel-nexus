@@ -1,6 +1,5 @@
-import "server-only";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { readTemplate } from "@/lib/platform";
+import { readTemplate } from "@/lib/templates";
 
 /** The cleared master files. They are part of the release, so an upload can never replace them. */
 export const templateFile = readTemplate;
@@ -47,7 +46,7 @@ export function repeat(
 }
 
 /** Changes only the document text and the file's author and dates. Every other part stays as it was. */
-export async function fillDocx(name: string, edit: (xml: string) => string): Promise<Buffer> {
+export async function fillDocx(name: string, edit: (xml: string) => string): Promise<Uint8Array> {
   const files = unzipSync(await templateFile(name));
   files["word/document.xml"] = strToU8(edit(strFromU8(files["word/document.xml"])));
   files["docProps/core.xml"] = strToU8(
@@ -55,7 +54,7 @@ export async function fillDocx(name: string, edit: (xml: string) => string): Pro
       now: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
     }),
   );
-  return Buffer.from(zipSync(files));
+  return zipSync(files);
 }
 
 /** A file name that Windows, SharePoint and Outlook all accept. */

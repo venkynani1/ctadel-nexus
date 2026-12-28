@@ -1,24 +1,17 @@
-"use client";
-
 import { useState } from "react";
+import { save, type MadeFile } from "@/client/files";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Message, useHydrated } from "./ui/form";
 
-const nameIn = (response: Response) =>
-  decodeURIComponent(
-    /filename\*=UTF-8''([^;]+)/.exec(response.headers.get("content-disposition") ?? "")?.[1] ??
-      "file",
-  );
-
-/** Fields and one button for each kind of file. The file is made on the server and saved here. */
+/** Fields and one button for each kind of file. The file is made in this browser and saved. */
 export function DownloadForm({
-  url,
+  make,
   files,
   className,
   children,
 }: {
-  url: string;
+  make: (form: Record<string, unknown>) => Promise<MadeFile>;
   files: { format: string; label: string }[];
   className?: string;
   children?: React.ReactNode;
@@ -27,21 +20,14 @@ export function DownloadForm({
   const [error, setError] = useState<string | null>(null);
   const ready = useHydrated();
 
-  async function make(form: HTMLFormElement, format: string) {
-    const body = new FormData(form);
-    body.set("format", format);
+  async function start(form: HTMLFormElement, format: string) {
+    const values = { ...Object.fromEntries(new FormData(form)), format };
     setBusy(format);
     setError(null);
     try {
-      const response = await fetch(url, { method: "POST", body, redirect: "error" });
-      if (!response.ok) return setError(await response.text());
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(await response.blob());
-      link.download = nameIn(response);
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-    } catch {
-      setError("The file could not be made. Check your connection and try again.");
+      save(await make(values));
+    } catch (cause) {
+      setError((cause as Error).message || "The file could not be made. Try again.");
     } finally {
       setBusy(null);
     }
@@ -54,7 +40,7 @@ export function DownloadForm({
       onSubmit={(event) => {
         event.preventDefault();
         const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
-        make(event.currentTarget, button?.value || files[0].format);
+        start(event.currentTarget, button?.value || files[0].format);
       }}
     >
       {children}

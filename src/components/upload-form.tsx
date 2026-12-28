@@ -1,12 +1,10 @@
-"use client";
-
 import { startTransition, useActionState, useId, useState } from "react";
 import { cn, FILE_TOO_LARGE, MAX_FILE_BYTES, type FormState } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Message } from "./ui/form";
 import { inputClass } from "./ui/form-styles";
 
-/** One file, Excel unless told otherwise. Checks the size first, because hosting refuses a larger request without a reason. */
+/** One file, Excel unless told otherwise. Checks the size first, because a larger one would be slow to read. */
 export function UploadForm({
   action,
   label,

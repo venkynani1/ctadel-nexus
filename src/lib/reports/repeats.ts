@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import { keywords } from "../matching";
+import { sha256 } from "../sha256";
 import type { ReportRow } from "./figures";
 
 type Dated = ReportRow & { start: string; end: string };
@@ -73,9 +73,7 @@ export function markRepeats(
 export function pairKey(a: ReportRow, b: ReportRow) {
   const text = (r: ReportRow) =>
     JSON.stringify([r.sheet, r.title, r.account, r.location, r.trainer, r.vendor, r.start, r.end]);
-  return createHash("sha256")
-    .update([text(a), text(b)].sort().join("\n"))
-    .digest("hex");
+  return sha256([text(a), text(b)].sort().join("\n"));
 }
 
 /** The pairs worth asking about. `rows` must already be marked. */

@@ -36,8 +36,10 @@ const statusTones = Object.fromEntries(COLUMN_KEYS.map((k) => [k, COLUMNS[k]]));
 const date = (iso: string | null, text: string | null = null) =>
   iso ? c(dateNumber(iso), "date") : c(text);
 
-export const day = (d: Date) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", dateStyle: "medium" }).format(d);
+export const day = (d: Date | string) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", dateStyle: "medium" }).format(
+    new Date(d),
+  );
 export const sourceLine = ({ source }: Pick<ReportFacts, "source">) =>
   source.version
     ? `Source: ${source.name} workbook, version ${source.version.no}, uploaded ${day(source.version.uploadedAt)}`
@@ -362,7 +364,7 @@ function participationSheet({ report: r, participation: list = [] }: ReportFacts
   };
 }
 
-export function reportExcel(facts: ReportFacts): Buffer {
+export function reportExcel(facts: ReportFacts): Uint8Array {
   const problems = reconcile(facts.report);
   if (problems.length) throw new Error(`Totals do not agree: ${problems.join(" ")}`);
   return writeXlsx(

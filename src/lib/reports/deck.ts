@@ -1,4 +1,3 @@
-import "server-only";
 import fontkit from "@pdf-lib/fontkit";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { DocumentError } from "../documents/error";
@@ -15,6 +14,10 @@ import {
 } from "./figures";
 import { basisLine, sourceLine, type ReportFacts } from "./excel";
 import { chartParts } from "./chart";
+import type { Logo } from "./logo";
+
+export { readLogo } from "./logo";
+export type { Logo };
 
 /**
  * Builds the PowerPoint report from the team's own monthly deck. `training-report.pptx` holds its
@@ -33,7 +36,6 @@ type Box = { x: number; y: number; w: number; h: number };
 type CellKind =
   "overviewHead" | "overviewRow" | "overviewTint" | "head" | "section" | "item" | "itemTint";
 type Parts = Record<CellKind, [string, string]> & { shapes: Record<string, string> };
-export type Logo = { data: Uint8Array; extension: "png" | "jpg"; width: number; height: number };
 export type Logos = Map<string, Logo>;
 
 /** Real widths of the deck's font. Carlito has the same measurements as Calibri. */
@@ -153,11 +155,11 @@ const chunks = <T>(items: T[], size: number) =>
 const combined = (t: Group | { ongoing: number; scheduled: number }) => t.ongoing + t.scheduled;
 const some = (n: number) => (n ? String(n) : "");
 
-export async function reportDeck(facts: ReportFacts, logos: Logos): Promise<Buffer> {
+export async function reportDeck(facts: ReportFacts, logos: Logos): Promise<Uint8Array> {
   const { report } = facts;
   const problems = reconcile(report);
   if (problems.length) throw new Error(`Totals do not agree: ${problems.join(" ")}`);
-  const parts = JSON.parse((await templateFile("training-report.parts.json")).toString()) as Parts;
+  const parts = JSON.parse(strFromU8(await templateFile("training-report.parts.json"))) as Parts;
   const measure = await measurer();
   const { period } = report;
   const annual = period.type === "annual";
@@ -181,7 +183,7 @@ export async function reportDeck(facts: ReportFacts, logos: Logos): Promise<Buff
   }
   const files = await assemble(slides, facts);
   verify(slides, files, facts);
-  return Buffer.from(zipSync(files));
+  return zipSync(files);
 }
 type Content = (eyebrow: string, title: string, note: string) => Slide;
 
@@ -693,21 +695,4 @@ export function verify(
   };
   if (JSON.stringify(Object.fromEntries(shown)) !== JSON.stringify(expected))
     fail(2, "the headline differs from the records");
-}
-
-/** Width and height from the file itself. */
-export function readLogo(data: Uint8Array): Logo | null {
-  const b = Buffer.from(data);
-  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47)
-    return { data, extension: "png", width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
-  if (b.length > 4 && b[0] === 0xff && b[1] === 0xd8)
-    for (let i = 2; i + 9 < b.length && b[i] === 0xff; i += 2 + b.readUInt16BE(i + 2))
-      if (b[i + 1] >= 0xc0 && b[i + 1] <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(b[i + 1]))
-        return {
-          data,
-          extension: "jpg",
-          height: b.readUInt16BE(i + 5),
-          width: b.readUInt16BE(i + 7),
-        };
-  return null;
 }

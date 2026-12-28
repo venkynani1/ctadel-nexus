@@ -13,10 +13,12 @@ const dateTime = new Intl.DateTimeFormat("en-IN", {
   hour: "numeric",
   minute: "2-digit",
 });
-export const formatDateTime = (value: Date) => dateTime.format(value);
+export const formatDateTime = (value: Date | string) => dateTime.format(new Date(value));
 
 export type FormState = { error?: string; success?: string } | undefined;
 
-/** Vercel accepts request bodies up to 4.5 MB. */
+/** Larger files would be slow to read on an ordinary laptop. */
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
+/** What a requirement can be read from. */
+export const ACCEPTED = ".pdf,.docx,.xlsx,.eml,.msg,.txt,.png,.jpg,.jpeg,.webp";
 export const FILE_TOO_LARGE = "Files can be up to 4 MB.";

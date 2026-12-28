@@ -1,4 +1,3 @@
-import "server-only";
 import { formDate } from "../dates";
 import { PARAMETERS, type EvaluationData } from "../evaluation";
 import { fileName, fillDocx, fill, repeat } from "./template";

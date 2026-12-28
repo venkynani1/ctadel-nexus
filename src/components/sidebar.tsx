@@ -1,5 +1,3 @@
-"use client";
-
 import {
   ChartColumn,
   ClipboardCheck,
@@ -14,10 +12,9 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Link, usePathname } from "@/client/router";
 import { useState } from "react";
-import { signOut } from "@/app/login/actions";
+import { signOut } from "@/client/passwords";
 import { cn } from "@/lib/utils";
 
 const ICONS = {

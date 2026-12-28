@@ -1,60 +1,15 @@
-import "server-only";
 import MsgReaderModule from "@kenjiuno/msgreader";
-import { unzipSync } from "fflate";
 import mammoth from "mammoth";
 import PostalMime from "postal-mime";
-import readExcelFile from "read-excel-file/node";
+import readExcelFile from "read-excel-file/universal-single-thread";
 import { extractText, getDocumentProxy } from "unpdf";
-import type { AiInput } from "./ai/client";
+import type { AiInput } from "./ai-input";
+import { arrayBuffer, base64, detectType, FileError } from "./file-type";
 import { FILE_TOO_LARGE, MAX_FILE_BYTES } from "./utils";
 
 export const MAX_TEXT = 60_000;
-export const ACCEPTED = ".pdf,.docx,.xlsx,.eml,.msg,.txt,.png,.jpg,.jpeg,.webp";
-
-/** A problem with the file, worded for the person who uploaded it. */
-export class FileError extends Error {}
 
 export type SourceFile = { input: AiInput; text: string; notes: string[] };
-
-const starts = (b: Buffer, ...bytes: number[]) => bytes.every((v, i) => b[i] === v);
-
-/** The type comes from the content. The name only separates formats that share a container. */
-export function detectType(data: Buffer, name: string) {
-  const ext = name.toLowerCase().split(".").pop() ?? "";
-  if (starts(data, 0x25, 0x50, 0x44, 0x46)) return "pdf";
-  if (starts(data, 0x89, 0x50, 0x4e, 0x47)) return "image/png";
-  if (starts(data, 0xff, 0xd8, 0xff)) return "image/jpeg";
-  if (starts(data, 0x52, 0x49, 0x46, 0x46) && data.toString("latin1", 8, 12) === "WEBP")
-    return "image/webp";
-  if (starts(data, 0xd0, 0xcf, 0x11, 0xe0) && ext === "msg") return "msg";
-  if (starts(data, 0x50, 0x4b, 0x03, 0x04)) {
-    const names = zipEntries(data);
-    if (names.includes("word/document.xml")) return "docx";
-    if (names.includes("xl/workbook.xml")) return "xlsx";
-  }
-  if ((ext === "eml" || ext === "txt") && !data.subarray(0, 4096).includes(0)) return ext;
-  return null;
-}
-
-/** Lists a zip without unpacking it, and refuses one that would unpack to something huge. */
-export function zipEntries(data: Buffer): string[] {
-  const names: string[] = [];
-  let total = 0;
-  try {
-    unzipSync(data, {
-      filter: (f) => {
-        names.push(f.name);
-        total += f.originalSize;
-        return false;
-      },
-    });
-  } catch {
-    throw new FileError("This file is damaged or protected by a password.");
-  }
-  if (total > 100 * 1024 * 1024 || names.length > 5000)
-    throw new FileError("This file is too large once unpacked.");
-  return names;
-}
 
 const stripHtml = (html: string) =>
   html
@@ -80,7 +35,7 @@ function emailText(subject = "", body = "", attachments: string[] = []) {
   };
 }
 
-export async function readSource(data: Buffer, name: string): Promise<SourceFile> {
+export async function readSource(data: Uint8Array, name: string): Promise<SourceFile> {
   if (data.length === 0) throw new FileError("This file is empty.");
   if (data.length > MAX_FILE_BYTES) throw new FileError(FILE_TOO_LARGE);
   const type = detectType(data, name);
@@ -90,7 +45,7 @@ export async function readSource(data: Buffer, name: string): Promise<SourceFile
     );
   if (type === "image/png" || type === "image/jpeg" || type === "image/webp")
     return {
-      input: { image: { mediaType: type, data: data.toString("base64") } },
+      input: { image: { mediaType: type, data: base64(data) } },
       text: "",
       notes: [],
     };
@@ -102,11 +57,19 @@ export async function readSource(data: Buffer, name: string): Promise<SourceFile
       const pdf = await getDocumentProxy(new Uint8Array(data));
       text = (await extractText(pdf, { mergePages: true })).text;
       if (text.replace(/\s/g, "").length < 40)
-        return { input: { pdf: data.toString("base64") }, text: "", notes: [] };
+        return { input: { pdf: base64(data) }, text: "", notes: [] };
     } else if (type === "docx") {
-      text = stripHtml((await mammoth.convertToHtml({ buffer: data })).value);
+      text = stripHtml(
+        (
+          await mammoth.convertToHtml(
+            typeof Buffer === "undefined"
+              ? { arrayBuffer: arrayBuffer(data) }
+              : { buffer: Buffer.from(data) },
+          )
+        ).value,
+      );
     } else if (type === "xlsx") {
-      const sheets = await readExcelFile(data);
+      const sheets = await readExcelFile(arrayBuffer(data));
       text = sheets
         .map(({ sheet, data: rows }) => {
           const lines = rows
@@ -122,7 +85,7 @@ export async function readSource(data: Buffer, name: string): Promise<SourceFile
         .filter(Boolean)
         .join("\n\n");
     } else if (type === "eml") {
-      const mail = await PostalMime.parse(data);
+      const mail = await PostalMime.parse(arrayBuffer(data));
       ({ text, notes } = emailText(
         mail.subject,
         mail.text || stripHtml(mail.html ?? ""),
@@ -133,7 +96,7 @@ export async function readSource(data: Buffer, name: string): Promise<SourceFile
     } else if (type === "msg") {
       const Reader = ((MsgReaderModule as unknown as { default?: unknown }).default ??
         MsgReaderModule) as typeof MsgReaderModule;
-      const mail = new Reader(new Uint8Array(data).buffer as ArrayBuffer).getFileData();
+      const mail = new Reader(arrayBuffer(data)).getFileData();
       if (mail.error) throw new Error(mail.error);
       ({ text, notes } = emailText(
         mail.subject,
@@ -143,7 +106,7 @@ export async function readSource(data: Buffer, name: string): Promise<SourceFile
         ),
       ));
     } else {
-      text = data.toString("utf8");
+      text = new TextDecoder().decode(data);
     }
   } catch (error) {
     if (error instanceof FileError) throw error;

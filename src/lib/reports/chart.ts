@@ -42,6 +42,6 @@ export function chartParts(months: Group[]): Record<string, Uint8Array> {
     "ppt/charts/_rels/chart1.xml.rels": strToU8(
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/package" Target="../embeddings/chart1.xlsx"/></Relationships>`,
     ),
-    "ppt/embeddings/chart1.xlsx": new Uint8Array(workbook),
+    "ppt/embeddings/chart1.xlsx": workbook,
   };
 }

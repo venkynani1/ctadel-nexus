@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import postgres from "postgres";
 import { databaseUrl } from "../src/lib/database-url";
-import { hashPassword } from "../src/lib/password-hash";
+import { hashPassword } from "./password-hash";
 
 export const connect = (url: string) =>
   postgres(databaseUrl(url), { max: 1, prepare: false, onnotice: () => {} });

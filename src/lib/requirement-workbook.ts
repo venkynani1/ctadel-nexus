@@ -1,5 +1,4 @@
-import "server-only";
-import { FileError } from "./source-file";
+import { FileError } from "./file-type";
 import {
   days,
   hashCells,
@@ -112,7 +111,7 @@ function cost(get: Reader, columns: { total?: boolean; po?: boolean }): Cost | n
 }
 
 /** Reads every year sheet from 2026 on, Demand Based and Masterclass. Other sheets are not records. */
-export async function parseRequirementWorkbook(data: Buffer): Promise<ParsedWorkbook> {
+export async function parseRequirementWorkbook(data: Uint8Array): Promise<ParsedWorkbook> {
   const names = sheetNames(data);
   const years = names.filter((n) => /^20\d\d$/.test(n)).map(Number);
   const wanted = years.filter((y) => y >= FIRST_YEAR).sort();
@@ -220,4 +219,4 @@ export async function parseRequirementWorkbook(data: Buffer): Promise<ParsedWork
 }
 
 /** Tells the two workbooks apart by their sheets, never by the file name. */
-export const looksLikeRequirements = (data: Buffer) => sheetNames(data).includes(DEMAND_SHEET);
+export const looksLikeRequirements = (data: Uint8Array) => sheetNames(data).includes(DEMAND_SHEET);

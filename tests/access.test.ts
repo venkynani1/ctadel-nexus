@@ -2,7 +2,6 @@ import { afterAll, describe, expect, it } from "vitest";
 import type { TransactionSql } from "postgres";
 import { databaseUrl } from "@/lib/database-url";
 import { ACTIONS, PERMISSION_AREAS } from "@/lib/modules";
-import { hashPassword, passwordMatches } from "@/lib/password-hash";
 import { addAttendance } from "./attendance-fixture";
 import { actAs, actAsOwner, addUser, inTransaction, refused, sql } from "./db";
 
@@ -176,7 +175,7 @@ describe("administration guards", () => {
 });
 
 describe("passwords and sessions", () => {
-  const HASH = "scrypt$1$1$1$c2FsdA$a2V5";
+  const HASH = `scrypt$32768$8$3$${"c".repeat(22)}$${"A".repeat(43)}`;
   const signedIn = async (tx: TransactionSql, id: string) => {
     await tx`insert into sessions (token_hash, user_id) values (sha256(${id}::text::bytea), ${id})`;
   };
@@ -227,18 +226,7 @@ describe("passwords and sessions", () => {
     }));
 });
 
-describe("password hashing", () => {
-  it("accepts only the right password, and salts every hash", async () => {
-    const [a, b] = await Promise.all([
-      hashPassword("correct horse 1"),
-      hashPassword("correct horse 1"),
-    ]);
-    expect(a).not.toBe(b);
-    expect(await passwordMatches("correct horse 1", a)).toBe(true);
-    expect(await passwordMatches("correct horse 2", a)).toBe(false);
-    expect(await passwordMatches("anything", undefined)).toBe(false);
-  });
-
+describe("database address", () => {
   it("checks the database's certificate unless it runs on this computer", () => {
     expect(databaseUrl("postgresql://u:p@ep-x-pooler.neon.tech/db?sslmode=require")).toContain(
       "sslmode=verify-full",

@@ -1,3 +1,4 @@
+import { makeFeedback } from "@/client/files";
 import { CommentsField } from "./comments-field";
 import { DownloadForm } from "./download-form";
 import { Field } from "./ui/form";
@@ -14,7 +15,7 @@ export function FeedbackDownload({
 }) {
   return (
     <DownloadForm
-      url="/training-feedback/file"
+      make={makeFeedback}
       files={[
         { format: "docx", label: "Download Word" },
         { format: "pdf", label: "Download PDF" },

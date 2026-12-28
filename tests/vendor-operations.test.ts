@@ -2,10 +2,10 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { strToU8, zipSync } from "fflate";
-import { providerAddress } from "@/lib/ai/address";
-import { askForObject, readObject } from "@/lib/ai/client";
-import { extractRequirement } from "@/lib/ai/extract-requirement";
-import { canEncrypt, decrypt, encrypt } from "@/lib/crypto";
+import { providerAddress } from "@/worker/ai/address";
+import { askForObject, readObject } from "@/worker/ai/client";
+import { extractRequirement } from "@/worker/ai/extract-requirement";
+import { canEncrypt, decrypt, encrypt } from "@/worker/crypto";
 import { enquiryBody, type EmailRequirement } from "@/lib/enquiry-email";
 import { keywords } from "@/lib/matching";
 import { BLANK, requirementForm, toValues, type Extracted } from "@/lib/requirement";
@@ -244,18 +244,17 @@ describe("AI connection", () => {
     beforeAll(async () => {
       await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
       base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-      vi.stubEnv("ANTHROPIC_BASE_URL", base);
     });
     afterAll(() => {
-      vi.unstubAllEnvs();
       server.close();
     });
-    const claude = {
+    const claude = () => ({
+      anthropicUrl: base,
       provider: "anthropic" as const,
       model: "claude-opus-5-6",
       baseUrl: null,
       apiKey: "k-1",
-    };
+    });
     const message = (text: string, stop_reason = "end_turn") => ({
       id: "msg_1",
       type: "message",
@@ -270,22 +269,36 @@ describe("AI connection", () => {
     it("sends text to Claude with a schema and reads the fields back", async () => {
       status = 200;
       reply = message(JSON.stringify(extracted));
-      expect(await extractRequirement(claude, { text: "need training" })).toEqual(extracted);
+      expect(await extractRequirement(claude(), { text: "need training" })).toEqual(extracted);
       expect(seen.headers.authorization).toBe("Bearer k-1");
       const body = JSON.stringify(seen.body);
       expect(body).toContain("json_schema");
       expect(body).toContain("<source>\\nneed training\\n</source>");
     });
 
+    it("puts a scan into the request exactly as it came", async () => {
+      status = 200;
+      reply = message(JSON.stringify(extracted));
+      const base64 = Buffer.from("JVBERi0xLjcK");
+      await extractRequirement(claude(), { file: { type: "application/pdf", base64 } });
+      expect(JSON.stringify(seen.body)).toContain(
+        '{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"JVBERi0xLjcK"}}',
+      );
+    });
+
     it("explains a rejected key, a refusal and a cut-off answer", async () => {
       status = 401;
       reply = { type: "error", error: { type: "authentication_error", message: "bad" } };
-      await expect(extractRequirement(claude, { text: "x" })).rejects.toThrow("rejected the key");
+      await expect(extractRequirement(claude(), { text: "x" })).rejects.toThrow("rejected the key");
       status = 200;
       reply = message("", "refusal");
-      await expect(extractRequirement(claude, { text: "x" })).rejects.toThrow("could not complete");
+      await expect(extractRequirement(claude(), { text: "x" })).rejects.toThrow(
+        "could not complete",
+      );
       reply = message('{"account":', "max_tokens");
-      await expect(extractRequirement(claude, { text: "x" })).rejects.toThrow("could not complete");
+      await expect(extractRequirement(claude(), { text: "x" })).rejects.toThrow(
+        "could not complete",
+      );
     });
 
     it("sends an image to a compatible provider, and says when it cannot read a scan", async () => {
@@ -297,12 +310,16 @@ describe("AI connection", () => {
       };
       status = 200;
       reply = { choices: [{ message: { content: JSON.stringify(extracted) } }] };
-      const image = { mediaType: "image/png" as const, data: "AAAA" };
-      expect(await extractRequirement(other, { image })).toEqual(extracted);
+      const base64 = Buffer.from("AAAA");
+      expect(await extractRequirement(other, { file: { type: "image/png", base64 } })).toEqual(
+        extracted,
+      );
       expect(seen.url).toBe("/v1/chat/completions");
       expect(seen.headers.authorization).toBe("Bearer k-2");
       expect(JSON.stringify(seen.body)).toContain("data:image/png;base64,AAAA");
-      await expect(extractRequirement(other, { pdf: "AAAA" })).rejects.toThrow("scan");
+      await expect(
+        extractRequirement(other, { file: { type: "application/pdf", base64 } }),
+      ).rejects.toThrow("scan");
       status = 429;
       const { extractedSchema } = await import("@/lib/requirement");
       await expect(

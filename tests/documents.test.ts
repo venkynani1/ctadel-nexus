@@ -7,10 +7,10 @@ import { feedbackDocuments, score, type FeedbackData } from "@/lib/documents/fee
 import { fileName, templateFile } from "@/lib/documents/template";
 import { readEvaluation, type EvaluationData } from "@/lib/evaluation";
 import { averageScore, manualForm, splitComments } from "@/lib/feedback";
-import { ratedTrainings } from "@/lib/ratings";
-import { applyImport, planImport } from "@/lib/workbook-import";
 import { parseMetricsWorkbook } from "@/lib/metrics-workbook";
 import { readSource } from "@/lib/source-file";
+import { ratedTrainings } from "@/worker/pages";
+import { confirmImport, openImport, rows as run } from "./app";
 import { actAs, actAsOwner, addUser, inTransaction, sql } from "./db";
 import { metricsWorkbook, type Course } from "./metrics-fixture";
 
@@ -239,13 +239,10 @@ describe("Metrics workbook", () => {
       await actAsOwner(tx);
       await tx`update source_records set workbook_id = (select id from master_workbooks where kind = 'requirement_status')`;
       await actAs(tx, user);
-      let n = 1000;
       const upload = async (courses: Course[]) => {
-        const plan = await planImport(tx, workbook, await parse(courses));
-        const [v] =
-          await tx`insert into workbook_versions ${tx({ workbook_id: workbook, version_no: ++n, file_name: "m.xlsx", storage_path: `t/${n}`, sha256: String(n), size_bytes: 1 })} returning id`;
-        await applyImport(tx, workbook, v.id, plan.changes, "ctadel_metrics");
-        return plan.summary;
+        const { id, summary } = await openImport(tx, await parse(courses));
+        await confirmImport(tx, id);
+        return summary;
       };
       const mine =
         () => tx`select b.id, b.course_title, b.start_date::text as start, b.nominated from training_batches b
@@ -296,9 +293,9 @@ describe("Metrics workbook", () => {
         { ...day, course_title: "Okapi B", overall_rating: 5, source: "ctadel_metrics" },
         { ...day, course_title: "Okapi C", overall_rating: null, source: "ctadel_metrics" },
       ])}`;
-      const rated = await ratedTrainings(tx, { like: "%okapi%", limit: 9 });
+      const rated = await run(tx, ratedTrainings({ like: "%okapi%", limit: 9 }));
       expect(rated.map((r) => r.course_title)).toEqual(["Okapi A", "Okapi B"]);
-      expect((await feedbackTrend(tx, 2031))[4].value).toBe(4.5);
+      expect(feedbackTrend([{ month: 5, score: 4.5 }])[4]).toEqual({ label: "May", value: 4.5 });
     }));
 });
 

@@ -1,9 +1,11 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { niceMax } from "@/components/charts";
-import { describeAudit, readAudit } from "@/lib/audit";
+import { describeAudit } from "@/lib/audit";
 import { topWithOther, trainingFigures } from "@/lib/dashboard";
 import { newPassword, temporaryPassword } from "@/lib/password";
-import { inTransaction, sql } from "./db";
+import { readAudit } from "@/worker/pages";
+import { loadReport, rows } from "./app";
+import { actAs, addUser, inTransaction, sql } from "./db";
 
 afterAll(() => sql.end());
 
@@ -17,7 +19,10 @@ describe("monthly activity", () => {
         ('Starts the year before', '2097-12-20', '2098-01-01', 'exact', 'completed'),
         ('Outside', '2097-05-01', '2097-05-02', 'exact', 'completed'),
         ('Typing error in the year', '2098-06-01', '2004-06-02', 'suspect', 'scheduled')) v (t, s, e, q, k)`;
-      const f = await trainingFigures(tx, 2098, "2098-12-31");
+      await tx`update reporting_sources set workbook_id =
+        (select id from master_workbooks where kind = 'requirement_status')`;
+      await actAs(tx, await addUser(tx, "super_admin"));
+      const f = trainingFigures(await loadReport(tx), 2098, "2098-12-31");
       expect(f.months.map((m) => m.value)).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
       expect(f.totals).toMatchObject({ total: 1, completed: 1, scheduled: 0 });
       expect(f.years).toContain(2097);
@@ -28,7 +33,7 @@ describe("audit log", () => {
   it("lists newest first by number, not by text", () =>
     inTransaction(async (tx) => {
       for (let i = 0; i < 12; i++) await tx`select write_audit('test', 'x', null, '{}')`;
-      const ids = (await readAudit(tx, { limit: 200 })).map((r) => Number(r.id));
+      const ids = (await rows(tx, readAudit(new URLSearchParams(), 200))).map((r) => Number(r.id));
       expect(ids).toEqual([...ids].sort((a, b) => b - a));
     }));
 });
@@ -62,7 +67,7 @@ describe("helpers", () => {
   ])("names one %s record", (entity, text) => {
     const entry = {
       id: "1",
-      occurred_at: new Date(),
+      occurred_at: "2026-12-24T00:00:00Z",
       actor_email: null,
       subject: null,
       entity_id: "1",
@@ -75,7 +80,7 @@ describe("helpers", () => {
     expect(
       describeAudit({
         id: "1",
-        occurred_at: new Date(),
+        occurred_at: "2026-12-24T00:00:00Z",
         actor_email: "boss@example.test",
         subject: "asha@example.test",
         action: "update",

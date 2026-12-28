@@ -1,4 +1,3 @@
-import { randomInt } from "node:crypto";
 import { z } from "zod";
 
 export const newPassword = z
@@ -11,7 +10,11 @@ export const newPassword = z
 export function temporaryPassword(): string {
   const letters = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
   const digits = "23456789";
-  const pick = (set: string) => set[randomInt(set.length)];
+  // Numbers past the last full round are drawn again, so every character is equally likely.
+  const pick = (set: string): string => {
+    const [n] = crypto.getRandomValues(new Uint8Array(1));
+    return n < 256 - (256 % set.length) ? set[n % set.length] : pick(set);
+  };
   const chars = Array.from({ length: 16 }, (_, i) => pick(i % 4 === 2 ? digits : letters));
   return chars.join("").replace(/(.{4})(?=.)/g, "$1-");
 }

@@ -85,4 +85,16 @@ export const MODULES: ModuleDef[] = [
   },
 ];
 
-export type Permissions = ReadonlySet<`${Area}.${Action}`>;
+/** The signed-in person as the server describes them. */
+export type CurrentUser = {
+  id: string;
+  email: string;
+  fullName: string;
+  roleKey: string;
+  roleName: string;
+  mustChangePassword: boolean;
+  permissions: string[];
+};
+/** Only decides what to show. The server and the database check every request themselves. */
+export const can = (user: CurrentUser, area: Area, action: Action) =>
+  user.permissions.includes(`${area}.${action}`);

@@ -1,11 +1,11 @@
-"use client";
-
+import { Eye, EyeOff } from "lucide-react";
 import {
   startTransition,
   useActionState,
   useEffect,
   useId,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { cn, type FormState } from "@/lib/utils";
@@ -30,6 +30,28 @@ export function Field({
           {hint}
         </p>
       )}
+    </div>
+  );
+}
+
+/** A password that can be looked at while typing. */
+export function PasswordField(
+  props: React.ComponentProps<"input"> & { label: string; hint?: string },
+) {
+  const [shown, setShown] = useState(false);
+  const Icon = shown ? EyeOff : Eye;
+  return (
+    <div className="relative">
+      <Field {...props} type={shown ? "text" : "password"} />
+      <button
+        type="button"
+        aria-label={shown ? "Hide password" : "Show password"}
+        aria-pressed={shown}
+        onClick={() => setShown(!shown)}
+        className="absolute top-7 right-0 flex size-10 cursor-pointer items-center justify-center text-muted hover:text-navy-800"
+      >
+        <Icon className="size-4.5" aria-hidden />
+      </button>
     </div>
   );
 }
@@ -101,7 +123,7 @@ export const useHydrated = () =>
   );
 
 /**
- * A form bound to a server action, with its result and pending state.
+ * A form bound to an action, with its result and pending state.
  * Fields stay disabled until the page is interactive: React would otherwise drop a
  * dropdown choice made earlier. Entries are kept after an error.
  */

@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { attendanceSummaries } from "@/lib/attendance";
 import { readBlocks } from "@/lib/attendance-sheet";
-import { auditFilters, describeAudit, readAudit } from "@/lib/audit";
+import { auditFilters, describeAudit, type AuditEntry } from "@/lib/audit";
+import { attendanceSummaries, readAudit } from "@/worker/pages";
+import { rows } from "./app";
 import { addAttendance, ATTENDANCE_GRID } from "./attendance-fixture";
 import { actAs, addUser, inTransaction, sql } from "./db";
 
@@ -33,11 +34,11 @@ describe("attendance", () => {
       await tx`insert into training_batches (course_title, start_date, end_date, source, date_quality)
         values ('Kafka Basics', '2026-03-01', '2026-03-05', 'requirement_status', 'exact')`;
       await addAttendance(tx);
-      const first = await attendanceSummaries(tx);
+      const first = await rows(tx, attendanceSummaries({}));
       expect(first).toHaveLength(2);
       const kafka = first.find((r) => r.title === "Kafka Basics")!;
       const [b] =
-        await tx`select start_date::text as d, source from training_batches where id = ${kafka.batch_id}`;
+        await tx`select start_date::text as d, source from training_batches where id = ${String(kafka.batch_id)}`;
       expect(b).toEqual({ d: "2026-03-01", source: "ctadel_metrics" });
       expect(first.find((r) => r.title === "Rust Basics")!.batch_id).toBeNull();
       // Leave counts as a mark that is not Present: 3 of 5.
@@ -47,11 +48,13 @@ describe("attendance", () => {
         blocks[0].people.pop();
         blocks[0].hash = crypto.randomUUID();
       });
-      expect((await attendanceSummaries(tx)).find((r) => r.title === "Kafka Basics")!.people).toBe(
-        2,
-      );
+      expect(
+        (await rows(tx, attendanceSummaries({}))).find((r) => r.title === "Kafka Basics")!.people,
+      ).toBe(2);
       await addAttendance(tx);
-      const again = (await attendanceSummaries(tx)).find((r) => r.title === "Kafka Basics")!;
+      const again = (await rows(tx, attendanceSummaries({}))).find(
+        (r) => r.title === "Kafka Basics",
+      )!;
       expect([again.people, again.id]).toEqual([3, kafka.id]);
     }));
 });
@@ -71,10 +74,12 @@ describe("audit log", () => {
       await actAs(tx, owner);
       const [v] = await tx`insert into vendors (name) values ('Tapir Tech') returning id`;
       await tx`insert into vendor_aliases (vendor_id, alias) values (${v.id}, 'Tapir')`;
-      const [first] = await readAudit(tx, { q: "tapir tech", area: "vendors" });
+      const log = (q: Record<string, string>) =>
+        rows<AuditEntry>(tx, readAudit(new URLSearchParams(q), 50));
+      const [first] = await log({ q: "tapir tech", area: "vendors" });
       expect(describeAudit(first)).toBe("added vendor Tapir Tech");
-      expect(await readAudit(tx, { q: "tapir tech", area: "integrations" })).toHaveLength(0);
-      expect(await readAudit(tx, { q: "tapir tech", to: "2020-01-01" })).toHaveLength(0);
+      expect(await log({ q: "tapir tech", area: "integrations" })).toHaveLength(0);
+      expect(await log({ q: "tapir tech", to: "2020-01-01" })).toHaveLength(0);
 
       const count = async () => Number((await tx`select count(*) as n from audit_logs`)[0].n);
       const before = await count();
@@ -91,6 +96,6 @@ describe("audit log", () => {
       const [v] = await tx`insert into vendors (name) values ('Tapir Tech') returning id`;
       await actAs(tx, viewer);
       expect((await tx`select audit_label('vendors', ${v.id}) as l`)[0].l).toBeNull();
-      expect(await readAudit(tx)).toHaveLength(0);
+      expect(await rows(tx, readAudit(new URLSearchParams(), 50))).toHaveLength(0);
     }));
 });

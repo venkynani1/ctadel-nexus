@@ -1,4 +1,3 @@
-import "server-only";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
 import { dateRange, shortDate } from "../dates";
@@ -240,7 +239,7 @@ async function drawPdf(d: FeedbackData, l: Layout) {
   pdf.setAuthor("CTaDel NEXUS");
   pdf.setCreator("CTaDel NEXUS");
   pdf.setProducer("CTaDel NEXUS");
-  return Buffer.from(await pdf.save());
+  return pdf.save();
 }
 
 const fillFeedbackDocx = (d: FeedbackData, height: number) =>

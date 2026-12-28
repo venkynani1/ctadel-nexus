@@ -1,71 +1,75 @@
-# Deployment
+# Deployment on Cloudflare
 
-Everything here happens in the browser. Nothing has to be installed.
+The app runs on Cloudflare Workers (free plan) with the existing Neon database. It does not need Vercel. Until step 6, the
+Vercel version keeps working beside it on the same data, with the same passwords.
 
-## Free plan limits that affect this app
+## 1. Back up and update the database
 
-Checked on the Neon and Vercel websites on 24 December 2026. Check again if you go live much later.
+This changes the live database, so do it at a quiet moment. The two new migrations only add to it.
 
-| Limit | What it means here |
+1. Make a backup: [Backup and recovery](backup-and-recovery.md).
+2. On your own computer, with Node.js 22 or later, get the branch and put the live connection string **without pooling** in
+   `.env.local` as `DATABASE_URL`. Then run:
+
+       npm install
+       npm run db:migrate
+
+3. Check that people can still sign in on the Vercel address. Then empty `.env.local`.
+
+## 2. Secrets
+
+In Cloudflare, open **Workers & Pages > ctadel-nexus > Settings > Variables and Secrets** and add two values of type **Secret**:
+
+| Name | Value |
 | --- | --- |
-| Neon: 1 GB per project | Files count towards it. When it is full, nothing new can be saved. Reports are not stored. An uploaded workbook takes about 0.5 MB. |
-| Neon: 100 compute hours a month | The database sleeps after 5 minutes without use and wakes by itself. At the smallest size this is about 400 hours awake a month. If it is used up, the app stops until the next month. |
-| Neon: 5 GB of data transfer a month | Downloads and backups count. If it is used up, the app stops until the next month. |
-| Neon: 6 hours of restore history, no scheduled backups | Follow [Backup and recovery](backup-and-recovery.md) every week. |
-| The app and its database must be in the same region | Every page asks the database several questions, one after another. The live Neon project is in Washington, D.C. (`iad1`), so `vercel.json` runs the app there too. To move, create a Neon project in the new region and change `regions` in `vercel.json` with it. Neon has no region in India. Singapore (`sin1`) is the closest. |
-| Vercel requests up to 4.5 MB | Uploads are limited to 4 MB. |
-| Vercel functions up to 300 seconds, 4 hours of processor time a month | A report from the real workbooks takes a few seconds. |
-| Vercel keeps logs for 1 hour | The app's own audit log is kept in the database. |
-| Vercel Hobby is for personal, non-commercial use | Whether an internal team tool fits these terms is your decision. |
-| Vercel Hobby deploys a private repository only when the **latest commit's author** owns the Vercel account | See step 1. |
+| `DATABASE_URL` | The Neon connection string, as in Vercel |
+| `CREDENTIALS_KEY` | The same value as in Vercel, or the saved AI key cannot be read |
 
-## 1. Merge the code
+A deployment stops while one is missing. Nothing else is needed, and no paid plan.
 
-On GitHub, signed in as the owner, open the pull request and choose **Merge pull request**. The merge has to be yours, because
-Vercel's free plan refuses private code whose latest commit is by Claude or a colleague. The same applies to every update.
+## 3. Address and build
 
-## 2. Create the project in Vercel
+1. **Settings > Domains & Routes**: turn on the `workers.dev` address.
+2. **Settings > Builds**: connect this GitHub repository.
+   - Branch: `cloudflare-free-optimized` (later `master`)
+   - Build command: `npm run build`
+   - Deploy command: `npx cf deploy --prebuilt`
+3. Push a commit to that branch. Every later push deploys by itself.
 
-1. **Add New > Project**, and import `ctadel-nexus`. Leave the build settings as they are.
-2. Open **Environment Variables** and add these four for **Production** only:
+## 4. Check it
 
-   | Name | Value |
-   | --- | --- |
-   | `FIRST_ADMIN_NAME` | Full name of the first Super Admin |
-   | `FIRST_ADMIN_EMAIL` | Their email |
-   | `FIRST_ADMIN_PASSWORD` | A temporary password: 12 or more characters, with a letter and a number |
-   | `CREDENTIALS_KEY` | 40 or more random characters, for example from a password manager. Keep a copy: the saved AI key cannot be read without it. |
+1. Open `/api/health` on the new address. It should say `ok`.
+2. Sign in with your usual password, from a company laptop.
+3. Compare the dashboard with the Vercel version, and make one Excel and one PowerPoint report.
+4. In Cloudflare, open the Worker's **Metrics** and look at **CPU time**. It should stay well below 10 ms. Error 1102 would
+   mean that a request went over the limit.
 
-3. Press **Deploy**. This first try **stops with "No database is connected"**. That is expected.
+## 5. People
 
-## 3. Connect Neon
+A Super Admin adds people under **Administration > Add a user**. Each gets a temporary password that is shown once and must be
+replaced at the first sign-in. To add several at once, copy `users.example.json` to `users.json` (Git ignores it), fill it in and
+run `npm run db:users` with the live `DATABASE_URL`. People who already have an account are never changed.
 
-1. In the project, open **Storage**, choose **Create Database** and then **Neon**.
-2. The region named in `vercel.json` (now Washington, D.C., `iad1`), **Auth off**, the **Free** plan. The region cannot be changed later, and the app must run beside it.
-3. Connect it to this project for **Production only**. Untick Preview and Development, or test versions of the app would use the
-   real data. Leave the name prefix empty. Vercel then fills in `DATABASE_URL` by itself.
-4. Open **Deployments**, and choose **Redeploy** on the last one. The build creates the tables and the first Super Admin.
-5. Open `/api/health` on the live address. It should say `ok`. Then sign in and choose a new password.
-6. Delete the three `FIRST_ADMIN_` variables.
+## 6. Leave Vercel
 
-If the build stops, the end of its log says what to correct.
+Only when everybody works on the new address:
 
-**Optional, later:** `APP_URL` is needed only if the app gets its own domain and Vercel does not pick it up. Connect the AI
-provider under Administration > AI provider.
+    npm run db:finish-cutover -- --yes
 
-## 4. First data and a check with real people
+Until then the database still holds the password results that the Vercel version compares. Someone with a stolen copy of the
+database could use them to sign in on the new version. This command removes them, and nobody has to change a password.
+Afterwards the Vercel version refuses every sign-in. Then the Vercel project can be paused or deleted.
 
-1. Master Data: import the CTaDel Metrics workbook, then the Training Requirement Status workbook. Read each preview
-   before you confirm.
-2. Training Reports: make the report for a month you already presented and compare it with that presentation. Open the
-   PowerPoint and Excel files in Microsoft Office.
-3. Make one trainer evaluation form and one feedback report, and open them in Word.
-4. Sign in as an Admin and as a Viewer, and confirm each sees only what they should.
-5. Make the first backup and practise restoring it.
-6. Only then add the rest of the team.
+## Later updates
 
-## Updates
+1. Back up, then run `npm run db:migrate` when `database/migrations` has a new file.
+2. Push. Cloudflare builds and deploys.
 
-Merge the next pull request yourself. The build updates the database first and the new version goes live after that. To undo
-a release, use **Instant Rollback** in Vercel. Database changes are not rolled back, so migrations must stay compatible with
-the previous release. Make a backup before an update.
+## Going back
+
+- **A bad release:** Workers & Pages > ctadel-nexus > Deployments, and choose Rollback on the one before.
+- **Back to Vercel, before step 6:** open the Vercel address. Nothing else is needed. Close open import previews first: a
+  preview can only be confirmed in the version that opened it.
+- **Back to Vercel, after step 6:** give each person a new password with `npm run reset-password` from the `master` branch **after**
+  running `update nexus.security_state set passwords_sealed = false;` in Neon.
+- **The data itself:** restore the backup from step 1.

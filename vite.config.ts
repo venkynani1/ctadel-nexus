@@ -1,22 +1,13 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
-import vinext from "vinext";
 import { cloudflare } from "@cloudflare/vite-plugin";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 
-// Used only for Cloudflare. `next build` and `next dev` do not read this file.
 export default defineConfig({
-  resolve: {
-    alias: {
-      "@/lib/platform": fileURLToPath(new URL("./src/lib/platform.workers.ts", import.meta.url)),
-    },
-  },
-  plugins: [
-    vinext(),
-    cloudflare({
-      viteEnvironment: {
-        name: "rsc",
-        childEnvironments: ["ssr"],
-      },
-    }),
-  ],
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  plugins: [react(), tailwindcss(), cloudflare()],
+  // The security policy allows files from this site only, so nothing may be written into the page.
+  build: { assetsInlineLimit: 0 },
+  worker: { format: "es" },
 });

@@ -1,6 +1,5 @@
-import "server-only";
 import { ATTENDANCE_SHEET, parseAttendance } from "./attendance-sheet";
-import { FileError } from "./source-file";
+import { FileError } from "./file-type";
 import {
   days,
   hashCells,
@@ -66,7 +65,7 @@ const HEADERS = [
 ] as const;
 type Header = (typeof HEADERS)[number];
 
-export async function parseMetricsWorkbook(data: Buffer): Promise<ParsedWorkbook> {
+export async function parseMetricsWorkbook(data: Uint8Array): Promise<ParsedWorkbook> {
   const sheets = sheetNames(data);
   if (!sheets.includes(METRICS_SHEET))
     throw new FileError(`This workbook has no "${METRICS_SHEET}" sheet.`);

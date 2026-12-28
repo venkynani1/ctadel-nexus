@@ -13,6 +13,9 @@ history stays. Users are never deleted.
 
 **Forgotten password.** Open the user and choose Reset password.
 
+**Signed-in devices and activity.** The page of a user lists the devices they are signed in on and what they did last. Sign out on every
+device ends all their sessions at once.
+
 **Safeguards enforced by the database.** Only a Super Admin can change permissions or another Super
 Admin. The last active Super Admin cannot be removed. Audit log entries cannot be edited or deleted.
 

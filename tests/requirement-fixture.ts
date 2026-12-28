@@ -21,17 +21,19 @@ export const requirementWorkbook = (
   sheets: { year?: string[]; demand?: string[]; masterclass?: string[] },
   yearHead = YEAR,
 ): Buffer =>
-  writeXlsx(
-    [
-      ["2026", yearHead, sheets.year],
-      ["Demand Based", DEMAND, sheets.demand],
-      ["Masterclass", MASTERCLASS, sheets.masterclass],
-    ].map(([name, head, rows]) => ({
-      name: name as string,
-      widths: [],
-      rows: [row(head as string), ...((rows as string[]) ?? []).map(row)],
-    })),
-    "Test",
+  Buffer.from(
+    writeXlsx(
+      [
+        ["2026", yearHead, sheets.year],
+        ["Demand Based", DEMAND, sheets.demand],
+        ["Masterclass", MASTERCLASS, sheets.masterclass],
+      ].map(([name, head, rows]) => ({
+        name: name as string,
+        widths: [],
+        rows: [row(head as string), ...((rows as string[]) ?? []).map(row)],
+      })),
+      "Test",
+    ),
   );
 
 /** October 2026: 3 completed, 2 on going, 1 cancelled, 1 WIP without dates, 1 repeated across sheets, 1 from September. */

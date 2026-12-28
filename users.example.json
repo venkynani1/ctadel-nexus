@@ -1,0 +1,4 @@
+[
+  { "fullName": "First Person", "email": "first.person@example.com", "role": "super_admin" },
+  { "fullName": "Second Person", "email": "second.person@example.com", "role": "admin" }
+]

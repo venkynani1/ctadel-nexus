@@ -41,6 +41,31 @@ export type ReportRow = {
   /** Where the same training is already entered, such as "sheet 2026, row 16". */
   repeats?: string | null;
 };
+/** The fields of a row in the order the server sends them. See reportData() in the Worker. */
+export const REPORT_FIELDS = [
+  "id",
+  "sheet",
+  "row",
+  "title",
+  "category",
+  "subCategory",
+  "account",
+  "location",
+  "trainerType",
+  "trainer",
+  "vendor",
+  "handledBy",
+  "remarks",
+  "start",
+  "end",
+  "startText",
+  "endText",
+  "dateQuality",
+  "receivedMonth",
+  "receivedText",
+  "status",
+  "column",
+] as const satisfies (keyof ReportRow)[];
 export type CountedRow = ReportRow & {
   column: Column;
   /** Set when the training was completed after the period, so at its end it was still running. */

@@ -1,5 +1,5 @@
-import { changePassword } from "@/app/change-password/actions";
-import { ActionForm, Field } from "./ui/form";
+import { changePassword } from "@/client/passwords";
+import { ActionForm, PasswordField } from "./ui/form";
 
 export function PasswordForm() {
   return (
@@ -9,25 +9,22 @@ export function PasswordForm() {
       pendingLabel="Changing…"
       resetOnSuccess
     >
-      <Field
+      <PasswordField
         label="Current password"
         name="current"
-        type="password"
         autoComplete="current-password"
         required
       />
-      <Field
+      <PasswordField
         label="New password"
         name="password"
-        type="password"
         autoComplete="new-password"
         hint="At least 12 characters, with a letter and a number."
         required
       />
-      <Field
+      <PasswordField
         label="Repeat new password"
         name="repeat"
-        type="password"
         autoComplete="new-password"
         required
       />

@@ -1,5 +1,3 @@
-import Image from "next/image";
-
 export function AuthShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
@@ -16,13 +14,7 @@ export function AuthShell({ title, children }: { title: string; children: React.
       </div>
       <div className="flex items-center justify-center bg-white p-8">
         <div className="w-full max-w-sm">
-          <Image
-            src="/ctadel-logo.png"
-            alt="Hexaware Hexavarsity CTaDel"
-            width={193}
-            height={100}
-            priority
-          />
+          <img src="/ctadel-logo.png" alt="Hexaware Hexavarsity CTaDel" width={193} height={100} />
           <h1 className="mt-8 mb-5 text-2xl font-bold text-navy-800">{title}</h1>
           {children}
         </div>

@@ -1,4 +1,4 @@
-import type { AiConfig } from "@/lib/ai/config";
+import type { AiConfig } from "@/worker/ai/client";
 import { Field, SelectField } from "./ui/form";
 
 export function AiFields({ config, hint }: { config: AiConfig | null; hint: string | null }) {

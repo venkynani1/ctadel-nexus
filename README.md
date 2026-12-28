@@ -1,16 +1,17 @@
 # CTaDel NEXUS
 
 Training and vendor operations for the CTaDel team: enquiries, trainer evaluations, feedback and
-management reports on one database. Next.js on Vercel, PostgreSQL on Neon.
+management reports on one database. A static React app and a small API on Cloudflare Workers, PostgreSQL on Neon. It is made for the
+free plans of both.
 
-**Status:** Live on Vercel and Neon since 24 December 2026. The vendor database, AI assistant, Microsoft connections and
-document storage were removed the same day at the team's request. The test reports of the phases describe them as they were.
+**Status:** Ready to deploy, not deployed yet. The version on Vercel (branch `master`) stays live until the steps in
+[Deployment](docs/deployment.md) are done.
 
 | Guide | For |
 | --- | --- |
 | [Local development](docs/local-development.md) | Running and testing on your computer |
-| [Deployment](docs/deployment.md) | Neon and Vercel, first Super Admin |
-| [Deployment on Cloudflare](docs/deployment-cloudflare.md) | Running the app on Cloudflare Workers |
+| [Deployment](docs/deployment.md) | Cloudflare, the database update, going back |
+| [Free plan report](docs/free-plan-report.md) | Measurements, limits, costs, tests and what is left |
 | [Vendor operations](docs/vendor-operations.md) | Requirements and enquiry emails |
 | [Evaluations and feedback](docs/evaluations-and-feedback.md) | Forms, reports and the Metrics import |
 | [Training reports](docs/training-reports.md) | Monthly and annual reports, report settings, accounts and logos |
@@ -21,13 +22,11 @@ document storage were removed the same day at the team's request. The test repor
 
 ## Layout
 
-- `database/migrations` database, access rules and audit triggers
-- `src/lib` database access, permissions, dashboard figures
-- `templates` the cleared Word masters, logo and fonts
-- `src/lib/documents` Word, PDF, Excel and PowerPoint files
-- `src/lib/ai` AI provider settings, requirement reading, tidying comments and finding repeated rows
-- `src/app/(app)` signed-in pages
-- `scripts` migrations and the first Super Admin
-- `tests` database and logic tests, `tests/e2e` browser tests
+- `src/pages`, `src/components` the screens; `src/client` router, API calls and the background thread
+- `src/lib` rules and documents, shared by the browser and the tests: figures, Excel, PowerPoint, Word, PDF, workbook reading
+- `src/worker` the API: page data, changes, AI and private templates
+- `database/migrations` database, access rules, sign-in and imports
+- `templates` the cleared Word and PowerPoint masters, logos and fonts. Packed into the server code, never public
+- `scripts` migrations, users, cutover; `tests` database and logic tests, `tests/e2e` browser tests
 
 Never commit `.env` files, workbooks, employee data or generated documents.

@@ -1,16 +1,11 @@
-import "server-only";
-import { createHash } from "node:crypto";
 import { strFromU8, unzipSync } from "fflate";
-import { readSheet } from "read-excel-file/node";
+import { readSheet } from "read-excel-file/universal-single-thread";
 import type { AttendanceBlock } from "./attendance-sheet";
-import { FileError, zipEntries } from "./source-file";
+import { arrayBuffer, FileError, zipEntries } from "./file-type";
+import { sha256 } from "./sha256";
 
-export type Cells = Record<string, string | number | boolean | null>;
-export type WorkbookKind = "ctadel_metrics" | "requirement_status";
-export const WORKBOOK_NAMES: Record<WorkbookKind, string> = {
-  ctadel_metrics: "CTaDel Metrics",
-  requirement_status: "Training Requirement Status",
-};
+export * from "./workbook-names";
+import { type Cells, type WorkbookKind } from "./workbook-names";
 
 type Text = string | null;
 type Num = number | null;
@@ -92,8 +87,6 @@ export const squash = (v: unknown) =>
     .trim();
 export const norm = (v: unknown) => squash(v).toLowerCase();
 export const headerKey = (v: unknown) => norm(v).replace(/\s/g, "");
-export const isDate = (v: unknown): v is string =>
-  typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v);
 export const days = (start: string, end: string) =>
   (Date.parse(end) - Date.parse(start)) / 86_400_000;
 
@@ -121,7 +114,7 @@ const plain = (v: unknown): string | number | boolean | null => {
 };
 
 /** The sheet names, read without opening the sheets. Some hidden sheets claim a million rows. */
-export function sheetNames(data: Buffer): string[] {
+export function sheetNames(data: Uint8Array): string[] {
   if (!zipEntries(data).includes("xl/workbook.xml"))
     throw new FileError("Upload an Excel file (.xlsx).");
   const xml = strFromU8(
@@ -136,10 +129,10 @@ export function sheetNames(data: Buffer): string[] {
 export type Reader = (header: string) => string | number | boolean | null;
 
 /** Reads one sheet by its header names. Every wanted column must be there. */
-export async function readTable(data: Buffer, sheet: string, headers: readonly string[]) {
+export async function readTable(data: Uint8Array, sheet: string, headers: readonly string[]) {
   let grid: unknown[][];
   try {
-    grid = (await readSheet(data, sheet)) as unknown[][];
+    grid = (await readSheet(arrayBuffer(data), sheet)) as unknown[][];
   } catch {
     throw new FileError(`The "${sheet}" sheet could not be read.`);
   }
@@ -169,9 +162,7 @@ export async function readTable(data: Buffer, sheet: string, headers: readonly s
 }
 
 export const hashCells = (cells: Cells) =>
-  createHash("sha256")
-    .update(JSON.stringify(Object.entries(cells).filter(([, v]) => v !== null)))
-    .digest("hex");
+  sha256(JSON.stringify(Object.entries(cells).filter(([, v]) => v !== null)));
 
 /** A text value, or nothing when the cell is blank or says NA. */
 export const named = (v: unknown) => {

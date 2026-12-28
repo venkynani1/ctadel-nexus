@@ -1,16 +1,6 @@
-import Link from "next/link";
+import { Link } from "@/client/router";
 import { buttonVariants } from "./ui/button";
 import { inputClass } from "./ui/form-styles";
-
-type Params = Record<string, string | string[] | undefined>;
-export const PAGE = 50;
-
-/** Reads the search text and page number from the address, with a safe pattern for ILIKE. */
-export function listParams(params: Params) {
-  const q = (typeof params.q === "string" ? params.q : "").trim().slice(0, 100);
-  const page = Math.max(1, Math.min(1000, Number.parseInt(String(params.page), 10) || 1));
-  return { q, page, like: `%${q.replace(/[\\%_]/g, "\\$&")}%`, offset: (page - 1) * PAGE };
-}
 
 export function SearchBox({
   q,

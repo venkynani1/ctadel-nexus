@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { Field, SelectField } from "./ui/form";
 

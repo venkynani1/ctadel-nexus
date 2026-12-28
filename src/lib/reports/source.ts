@@ -1,58 +1,52 @@
-import "server-only";
-import type { Tx } from "../db";
-import { WORKBOOK_NAMES, type WorkbookKind } from "../workbook";
-import { buildReport, monthPeriod, type ReportRow } from "./figures";
-import { markRepeats, pairKey } from "./repeats";
+import { WORKBOOK_NAMES, type WorkbookKind } from "../workbook-names";
+import { buildReport, monthPeriod, REPORT_FIELDS, type ReportRow } from "./figures";
+import { markRepeats, pairKey, unclearPairs } from "./repeats";
 
 export type ReportSource = {
   kind: WorkbookKind;
   name: string;
   leftOutSheets: string[];
-  version: { no: number; file: string; uploadedAt: Date } | null;
+  version: { no: number; file: string; uploadedAt: string } | null;
+  /** Trainings that are gone from the newest file. */
+  gone: number;
 };
 
-export async function reportSource(tx: Tx): Promise<ReportSource> {
-  const [s] = await tx`
-    select w.kind, r.left_out_sheets from reporting_sources r
-    join master_workbooks w on w.id = r.workbook_id where r.report_type = 'monthly'`;
-  const [v] = await tx`select * from active_workbook(${s.kind})`;
+/** What the server sends. See reportData() in the Worker. */
+export type ReportPayload = {
+  stamp: string;
+  source: Omit<ReportSource, "name"> | null;
+  rows: unknown[][];
+  /** Answers about pairs of rows, by pairKey. True means one training. */
+  checks: Record<string, boolean>;
+  years: number[];
+};
+export type ReportData = {
+  stamp: string;
+  source: ReportSource;
+  rows: ReportRow[];
+  years: number[];
+  /** Pairs nobody has answered yet. */
+  open: [string, string][];
+};
+
+/**
+ * Every record of the reporting source that is still in its newest file, with repeated rows marked.
+ * The dashboard, the page above the downloads, Excel and PowerPoint all start from these rows.
+ */
+export function readReportData({ stamp, source, rows, checks, years }: ReportPayload): ReportData {
+  const read = rows.map(
+    (r) => Object.fromEntries(REPORT_FIELDS.map((f, i) => [f, r[i]])) as ReportRow,
+  );
+  const marked = markRepeats(read, (a, b) => checks[pairKey(a, b)] === true);
   return {
-    kind: s.kind,
-    name: WORKBOOK_NAMES[s.kind as WorkbookKind],
-    leftOutSheets: s.left_out_sheets,
-    version: v ? { no: v.version_no, file: v.file_name, uploadedAt: v.uploaded_at } : null,
+    stamp,
+    source: { ...source!, name: WORKBOOK_NAMES[source!.kind] },
+    rows: marked,
+    years: [...years].sort((a, b) => b - a),
+    open: unclearPairs(marked).flatMap(([a, b]): [string, string][] =>
+      pairKey(a, b) in checks ? [] : [[a.id, b.id]],
+    ),
   };
-}
-
-/** Every record of the reporting source that is still in its newest file. Repeated rows are marked. */
-export async function reportRows(tx: Tx, source: ReportSource) {
-  const rows = await tx<ReportRow[]>`
-    select b.id, b.source_sheet as sheet, b.source_row as row, b.course_title as title,
-           c.name as category, b.sub_category as "subCategory", a.name as account, b.location,
-           b.trainer_type as "trainerType", b.trainer_name as trainer, b.vendor_name as vendor,
-           b.handled_by as "handledBy", b.remarks, b.start_date::text as start, b.end_date::text as end,
-           b.start_date_text as "startText", b.end_date_text as "endText",
-           b.date_quality as "dateQuality", b.received_month::text as "receivedMonth",
-           b.received_text as "receivedText", b.source_status as status, s.report_column as column
-    from training_batches b
-    left join account_names a on a.id = b.account_id
-    left join training_categories c on c.id = b.category_id
-    left join status_mappings m on m.source_status = lower(b.source_status)
-    left join training_statuses s on s.key = coalesce(b.status_key, m.status_key)
-    where b.source = ${source.kind} and b.archived_at is null
-      and b.id not in (select trainings_gone_from_file())
-      and not (coalesce(b.source_sheet, '') = any(${source.leftOutSheets}))
-    order by b.source_sheet, b.source_row`;
-  const checks = await tx`select pair_key from duplicate_checks where same`;
-  const known = new Set(checks.map((c) => c.pair_key as string));
-  return markRepeats([...rows], (a, b) => known.has(pairKey(a, b)));
-}
-
-export async function goneFromFile(tx: Tx, kind: WorkbookKind): Promise<number> {
-  const [r] = await tx`
-    select count(*)::int as n from training_batches
-    where source = ${kind} and id in (select trainings_gone_from_file())`;
-  return r.n;
 }
 
 export const monthlyComparison = (rows: ReportRow[], year: number) =>
@@ -76,35 +70,13 @@ export type Participation = {
   trainer: number | null;
   overall: number | null;
 };
-export async function participation(tx: Tx, year: number): Promise<Participation[]> {
-  const rows = await tx`
-    select extract(month from end_date)::int as month, count(*)::int as trainings,
-           sum(nominated)::int as nominated, sum(attended)::int as attended,
-           (sum(nominated) filter (where attended is not null))::int as "bothNominated",
-           (sum(attended) filter (where nominated is not null))::int as "bothAttended",
-           count(overall_rating)::int as rated, avg(feedback_admin)::float as admin,
-           avg(feedback_material)::float as material, avg(feedback_trainer)::float as trainer,
-           avg(overall_rating)::float as overall
-    from training_batches
-    where source = 'ctadel_metrics' and archived_at is null and date_quality = 'exact'
-      and extract(year from end_date) = ${year} and coalesce(status_key, '') <> 'cancelled'
-      and id not in (select trainings_gone_from_file())
-    group by grouping sets ((extract(month from end_date)), ())
-    order by month nulls first`;
-  return rows
+export const readParticipation = (
+  rows: (Omit<Participation, "name"> & { month: number | null })[],
+  year: number,
+): Participation[] =>
+  rows
     .filter((r) => r.trainings > 0)
     .map(({ month, ...r }) => ({
-      ...(r as Omit<Participation, "name">),
+      ...r,
       name: month === null ? "Year" : monthPeriod(year, month).short.slice(0, 3),
     }));
-}
-
-/** Years with at least one training that has usable dates, newest first. */
-export async function reportYears(tx: Tx, source: ReportSource): Promise<number[]> {
-  const rows = await tx`
-    select distinct y::int as year from training_batches b,
-      generate_series(extract(year from b.start_date)::int, extract(year from b.end_date)::int) y
-    where b.source = ${source.kind} and b.archived_at is null and b.date_quality = 'exact'
-    order by 1 desc`;
-  return rows.map((r) => r.year);
-}

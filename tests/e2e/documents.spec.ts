@@ -15,7 +15,7 @@ test.beforeAll(async ({ browser }) => {
   page.on("pageerror", (e) => problems.push(e.message));
   await page.goto("/login");
   await page.getByLabel("Email").fill(process.env.E2E_ADMIN_EMAIL!);
-  await page.getByLabel("Password").fill(process.env.E2E_ADMIN_PASSWORD!);
+  await page.getByLabel("Password", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/dashboard/);
 });

@@ -26,7 +26,7 @@ Practise on an empty project, never first on the live one.
 
        pg_restore --no-owner -d "$NEW_DIRECT_URL" nexus-DATE.dump
 
-3. Update `DATABASE_URL` in Vercel, redeploy and check the user list and the audit log.
+3. Update the secret `DATABASE_URL` in Cloudflare and check the user list and the audit log.
 
 ## A mistake in the last 6 hours
 

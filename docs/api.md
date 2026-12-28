@@ -2,47 +2,43 @@
 
 There is no public API. `GET /api/health` reports whether the database answers and needs no sign-in.
 
-These make a file from the current data, send it and store nothing:
+Everything is under `/api` and answers only this app. `src/worker/pages.ts` holds the data of each page with the permission it needs,
+`src/worker/actions.ts` every change.
 
 | Address | Permission |
 | --- | --- |
-| `POST /training-reports/file` | `training_reports.export` |
-| `POST /training-feedback/file` | `training_feedback.create` |
-| `POST /trainer-evaluation/file` | `trainer_evaluation.create` |
-| `GET /administration/audit/export` | `administration.export` |
-| `GET /master-data/{id}/file` (an original workbook) | `master_data.export` or `manage` |
-| `GET /master-data/accounts/{id}/logo` | `master_data.view` |
-
-Everything else runs through server-rendered pages and these server actions:
-
-| Action | Permission |
-| --- | --- |
-| `signIn` | None; limited to 8 tries per person and 50 per address in 15 minutes |
-| `signOut` | None |
-| `changePassword`, `updateName` | Signed in, own account only |
-| `createUser` | `administration.create` |
-| `updateUser`, `resetPassword` | `administration.edit` |
-| `saveOverrides`, `saveRole` | `administration.manage`, and the database also requires Super Admin |
-| `readRequirement`, `createRequirement` | `vendor_enquiry.create` |
-| `updateRequirement` | `vendor_enquiry.edit` |
-| `tidyComments` | `training_feedback.create` |
-| `uploadWorkbook`, `restoreVersion`, `confirmImport`, `rejectImport` | `master_data.manage` |
-| `saveSource`, `saveStatuses` (report settings) | `master_data.manage` |
-| `showAs`, `separate`, `saveLogo`, `removeLogo` (accounts) | `master_data.manage` |
-| `saveAi`, `testAi`, `disconnectAi` | `integrations.manage` |
+| `GET page/{name}` | The one of that page |
+| `GET report-data` (rows behind the figures) | `dashboard.view` or `training_reports.view` |
+| `GET participation`, `GET report-logos` | `training_reports.export` |
+| `GET template?name=` (private master files) | The permission to make that file |
+| `GET logo?id=` | `master_data.view` or `training_reports.export` |
+| `GET workbook?id=` (an original workbook, in pieces) | `master_data.export` or `manage` |
+| `GET audit-export` | `administration.export` |
+| `POST sign-in-settings`, `sign-in`, `sign-out` | None; 8 tries per person and 50 per address in 15 minutes |
+| `POST password-settings`, `change-password`, `do/save-name` | Signed in, own account only |
+| `POST upload`, `logo` | `master_data.manage` |
+| `POST do/{action}` | The one of that action |
 
 ## Security model
 
-1. `src/proxy.ts` refreshes the session and sets the content security policy. It is not the boundary.
-2. Each page and action checks the user and the permission on the server, and validates its input.
-3. `withUser` runs queries as the restricted role `nexus_app` with the user's ID. Row-level security
-   applies the same permissions again, so a missed check in the app still returns nothing.
+1. The first statement of every request, `nexus.enter()`, finds the session, checks the permission and switches to the restricted
+   role `nexus_app`. If it refuses, the whole transaction ends and nothing after it runs.
+2. Row-level security applies the same permissions again, so a missed check still returns nothing.
+3. Changes need the header `x-nexus`, which other sites cannot send, and cookies are `HttpOnly`, `SameSite=Lax` and `Secure`.
+4. Workbooks are read in the browser, but the database checks every value, works out the fingerprints and the comparison
+   itself, compares again on confirmation, and saves in one transaction. It keeps the original file.
+5. Private templates and logos are part of the server code and need a permission. None of them is a public file.
 
-`withSystem` skips step 3. Use it only where no user exists, such as sign-in limits, or for
-saved credentials after a permission check.
+**Passwords.** The browser runs scrypt (N=32768, r=8, p=3, as before) and sends its result over HTTPS, never the password. The
+database keeps the salt and a SHA-256 of that result, so a stolen copy is as slow to attack as before. Before the cutover in
+[Deployment](deployment.md) it also keeps what the Vercel version needs. The rule for new passwords (12 characters, a letter and a number)
+is checked in the browser: the server never sees the password. The database does refuse weaker scrypt settings.
 
-Passwords are stored as salted scrypt hashes. A session is a random token in a cookie that scripts cannot read; the database
-keeps only its SHA-256. It ends after 7 days without use, after 30 days at most, on sign-out, on a password change and when a
-person is made inactive. The app role can read neither passwords nor sessions. The Neon Data API must stay off, and
-no key reaches the browser. `integration_credentials` is unreadable by the app role by design. The AI key in it is
-encrypted with `CREDENTIALS_KEY`, and only its last four characters are ever shown.
+**Sessions.** A random token in the cookie; the database keeps only its SHA-256. A session ends after 7 days without use, after 30 days at
+most, on sign-out, on a password change, when someone signs the person out, and when a person is made inactive.
+
+**Figures.** Someone who may see the dashboard receives the training rows behind it (titles, accounts, trainers, vendors, dates),
+because the browser adds them up. Remarks and the person who handled a training are left out without `training_reports.view`.
+
+`integration_credentials` is unreadable by the app role by design. The AI key in it is encrypted with `CREDENTIALS_KEY`,
+never reaches a browser, and only its last four characters are shown.

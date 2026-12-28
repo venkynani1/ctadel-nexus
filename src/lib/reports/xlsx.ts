@@ -158,7 +158,7 @@ function sheetXml(sheet: Sheet, first: boolean) {
   }${tones.join("")}${links.length ? `<hyperlinks>${links.join("")}</hyperlinks>` : ""}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/></worksheet>`;
 }
 
-export function writeXlsx(sheets: Sheet[], title: string): Buffer {
+export function writeXlsx(sheets: Sheet[], title: string): Uint8Array {
   const names = sheets.map((s) => s.name);
   if (
     names.some((n) => n.length > 31 || /[\\/?*[\]:']/.test(n)) ||
@@ -191,7 +191,5 @@ export function writeXlsx(sheets: Sheet[], title: string): Buffer {
     "xl/styles.xml": stylesXml(),
   };
   sheets.forEach((s, i) => (files[`xl/worksheets/sheet${i + 1}.xml`] = sheetXml(s, i === 0)));
-  return Buffer.from(
-    zipSync(Object.fromEntries(Object.entries(files).map(([n, x]) => [n, strToU8(x)]))),
-  );
+  return zipSync(Object.fromEntries(Object.entries(files).map(([n, x]) => [n, strToU8(x)])));
 }

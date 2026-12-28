@@ -1,7 +1,5 @@
-"use client";
-
 import { useState, useTransition } from "react";
-import { tidyComments } from "@/app/(app)/training-feedback/actions";
+import { post, safely, type Answer } from "@/client/api";
 import { Button } from "./ui/button";
 import { TextAreaField } from "./ui/form";
 
@@ -40,10 +38,16 @@ export function CommentsField({ aiReady }: { aiReady: boolean }) {
             onClick={() =>
               start(async () => {
                 setError(null);
-                const result = await tidyComments(value);
-                if ("error" in result) return setError(result.error);
-                setOriginal(value);
-                setValue(result.comments);
+                const result = await safely(async () => {
+                  const answer = await post<Answer>(
+                    "do/tidy-comments",
+                    new URLSearchParams({ text: value }),
+                  );
+                  if (answer.error) return { error: answer.error };
+                  setOriginal(value);
+                  setValue(answer.comments as string);
+                });
+                if (result?.error) setError(result.error);
               })
             }
           >

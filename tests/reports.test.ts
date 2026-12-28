@@ -17,9 +17,10 @@ import {
 } from "@/lib/reports/figures";
 import { makeReport } from "@/lib/reports/make";
 import { markRepeats, pairKey, unclearPairs } from "@/lib/reports/repeats";
-import { monthlyComparison, reportRows, reportSource } from "@/lib/reports/source";
+import { monthlyComparison } from "@/lib/reports/source";
 import { parseRequirementWorkbook } from "@/lib/requirement-workbook";
-import { applyImport, parseWorkbook, planImport } from "@/lib/workbook-import";
+import { parseWorkbook } from "@/lib/workbook-import";
+import { confirmImport, loadReport, openImport } from "./app";
 import { actAs, actAsOwner, addUser, inTransaction, refused, sql } from "./db";
 import { OCTOBER, requirementWorkbook } from "./requirement-fixture";
 
@@ -174,7 +175,7 @@ const facts = (rows: ReportRow[], period = october): ReportFacts => ({
   report: report(rows, period),
   source: {
     name: "Training Requirement Status",
-    version: { no: 3, file: "a.xlsx", uploadedAt: new Date("2026-12-24") },
+    version: { no: 3, file: "a.xlsx", uploadedAt: "2026-12-24" },
   },
   gone: 0,
   ...(period.type === "annual" && {
@@ -182,8 +183,8 @@ const facts = (rows: ReportRow[], period = october): ReportFacts => ({
     participation: [],
   }),
 });
-const open = (file: Buffer) => unzipSync(new Uint8Array(file));
-const slides = (file: Buffer) => {
+const open = (file: Uint8Array) => unzipSync(new Uint8Array(file));
+const slides = (file: Uint8Array) => {
   const files = open(file);
   return Object.keys(files)
     .filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))
@@ -246,7 +247,7 @@ describe("PowerPoint report", () => {
 });
 
 describe("Excel report", () => {
-  const sheetXml = (file: Buffer, n: number) =>
+  const sheetXml = (file: Uint8Array, n: number) =>
     strFromU8(open(file)[`xl/worksheets/sheet${n}.xml`]);
 
   it("has the five sheets, with filters, frozen headers, real dates and formulas", () => {
@@ -293,36 +294,23 @@ describe("Requirement workbook", () => {
   });
 });
 
-async function load(tx: Tx, file: Buffer) {
-  const [w] = await tx`select id from master_workbooks where kind = 'requirement_status'`;
+async function load(tx: Tx, file: Uint8Array) {
   // The rest of the test database must not count. All of this is rolled back.
   await tx`update training_batches set archived_at = now() where source = 'requirement_status'`;
-  await tx`update source_records set batch_id = null where workbook_id = ${w.id}`;
-  const parsed = await parseWorkbook(file);
-  const path = `test/${Math.random()}`;
-  await tx`insert into stored_files (path, data) values (${path}, ${file})`;
-  const [v] = await tx`
-    insert into workbook_versions (workbook_id, version_no, file_name, storage_path, sha256, size_bytes, status)
-    values (${w.id}, 9000, 'r.xlsx', ${path}, 'x', ${file.length}, 'preview') returning id`;
-  const plan = await planImport(tx, w.id, parsed);
-  await applyImport(
-    tx,
-    w.id,
-    v.id,
-    plan.changes.filter((c) => c.type !== "possible_deletion"),
-    parsed.kind,
-  );
+  await tx`update source_records set workbook_id = (select id from master_workbooks where kind = 'ctadel_metrics')`;
+  await tx`update reporting_sources set left_out_sheets = '{}',
+           workbook_id = (select id from master_workbooks where kind = 'requirement_status')`;
+  await actAs(tx, await addUser(tx, "super_admin"));
+  const { id } = await openImport(tx, await parseWorkbook(file), file);
+  await confirmImport(tx, id);
 }
 
 describe("reports from the database", () => {
   it("makes both files of one report, and the dashboard agrees", () =>
     inTransaction(async (tx) => {
-      await tx`update reporting_sources set left_out_sheets = '{}'`;
       await load(tx, requirementWorkbook(OCTOBER(" zz")));
-      const admin = await addUser(tx, "super_admin");
-      await actAs(tx, admin);
-      const rows = await reportRows(tx, await reportSource(tx));
-      const r = report(rows);
+      const data = await loadReport(tx);
+      const r = buildReport(data.rows, october, TODAY);
       expect(r.totals).toEqual({
         total: 6,
         completed: 3,
@@ -332,21 +320,21 @@ describe("reports from the database", () => {
         cancelled: 1,
       });
       expect(r.undated.map((c) => c.row.title)).toEqual(["Kafka zz"]);
-      const excel = await makeReport(tx, october, "excel", TODAY);
-      const slidesFile = await makeReport(tx, october, "powerpoint", TODAY);
+      const extra = { logos: async () => new Map() };
+      const excel = await makeReport(data, october, "excel", TODAY, extra);
+      const slidesFile = await makeReport(data, october, "powerpoint", TODAY, extra);
       expect(excel.name).toBe("CTaDel_External_Trainings_Oct26.xlsx");
       expect(slidesFile.name).toBe("CTaDel_External_Trainings_Oct26.pptx");
       expect(words(slides(slidesFile.data)[1])).toContain("Overall Trainings — Oct 2026 | 6 ");
       expect(await tx`select 1 from documents where kind like 'monthly_%'`).toHaveLength(0);
-      expect((await trainingFigures(tx, 2026, TODAY)).months[9].value).toBe(6);
+      expect(trainingFigures(data, 2026, TODAY).months[9].value).toBe(6);
     }));
 
   it("lets a joined spelling count under the other name, and separates it again", () =>
     inTransaction(async (tx) => {
       await load(tx, requirementWorkbook(OCTOBER(" zz")));
-      await actAs(tx, await addUser(tx, "super_admin"));
       const names = async () =>
-        report(await reportRows(tx, await reportSource(tx))).accounts.map((a) => a.name);
+        buildReport((await loadReport(tx)).rows, october, TODAY).accounts.map((a) => a.name);
       expect(await names()).toEqual(expect.arrayContaining(["Acme zz", "Acmee zz"]));
       await tx`update accounts set merged_into = (select id from accounts where name = 'Acme zz')
                where name = 'Acmee zz'`;

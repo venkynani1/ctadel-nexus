@@ -1,6 +1,6 @@
 // For when no Super Admin can sign in. Usage: npm run reset-password -- email@example.com
 import { temporaryPassword } from "../src/lib/password";
-import { hashPassword } from "../src/lib/password-hash";
+import { hashPassword } from "./password-hash";
 import { connect } from "./setup";
 
 const email = process.argv[2]?.toLowerCase();

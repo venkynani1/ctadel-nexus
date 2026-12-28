@@ -1,6 +1,5 @@
 import type { TransactionSql } from "postgres";
 import { readBlocks, type AttendanceBlock } from "@/lib/attendance-sheet";
-import { saveAttendance } from "@/lib/attendance";
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
@@ -28,6 +27,10 @@ export async function addVersion(tx: TransactionSql, kind = "ctadel_metrics") {
 export async function addAttendance(tx: TransactionSql, change?: (b: AttendanceBlock[]) => void) {
   const { blocks } = readBlocks(ATTENDANCE_GRID);
   change?.(blocks);
-  await saveAttendance(tx, await addVersion(tx), blocks);
+  const version = await addVersion(tx);
+  for (const [i, b] of blocks.entries())
+    await tx`insert into import_attendance (version_id, position, title, source_row, dates, people, content_hash)
+      values (${version}, ${i + 1}, ${b.title}, ${b.row}, ${b.dates}::text[]::date[], ${tx.json(b.people)}, ${b.hash})`;
+  await tx`select save_attendance(${version}::uuid)`;
   return blocks;
 }

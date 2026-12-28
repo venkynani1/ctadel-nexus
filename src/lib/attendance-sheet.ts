@@ -1,7 +1,6 @@
-import "server-only";
-import { createHash } from "node:crypto";
-import { readSheet } from "read-excel-file/node";
-import { FileError } from "./source-file";
+import { readSheet } from "read-excel-file/universal-single-thread";
+import { arrayBuffer, FileError } from "./file-type";
+import { sha256 } from "./sha256";
 import { norm, squash } from "./workbook";
 
 /** The hidden "Attendance Template" and "Trial 2" sheets only repeat the first blocks of this one. */
@@ -63,19 +62,17 @@ export function readBlocks(grid: unknown[][]) {
       ];
     });
     const dates = sessions.map((s) => s.date);
-    const hash = createHash("sha256")
-      .update(JSON.stringify([title, dates, people]))
-      .digest("hex");
+    const hash = sha256(JSON.stringify([title, dates, people]));
     return [{ title, row: i + 1, dates, people, hash }];
   });
   return { blocks, untitled };
 }
 
-export async function parseAttendance(data: Buffer, sheets: string[]) {
+export async function parseAttendance(data: Uint8Array, sheets: string[]) {
   if (!sheets.includes(ATTENDANCE_SHEET)) return { blocks: [], notes: [] };
   let grid: unknown[][];
   try {
-    grid = (await readSheet(data, ATTENDANCE_SHEET)) as unknown[][];
+    grid = (await readSheet(arrayBuffer(data), ATTENDANCE_SHEET)) as unknown[][];
   } catch {
     throw new FileError(`The "${ATTENDANCE_SHEET}" sheet could not be read.`);
   }
