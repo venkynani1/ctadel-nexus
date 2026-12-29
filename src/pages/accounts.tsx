@@ -1,5 +1,6 @@
 import type { PageProps } from "@/client/page";
 import { Link } from "@/client/router";
+import { UploadLogos } from "@/components/upload-logos";
 import { SearchBox } from "@/components/pager";
 import { listParams } from "@/lib/paging";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/card";
@@ -54,6 +55,7 @@ export default function AccountsPage({ data, user, search }: PageProps<Data>) {
           </ul>
         </Card>
       )}
+      {manage && accounts.length > 0 && <UploadLogos accounts={accounts} withLogo={logos} />}
       <div className="mb-5 flex">
         <SearchBox q={q} label="Search accounts" placeholder="Search by account name" />
       </div>

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8, unzipSync, zipSync } from "fflate";
 import { OCTOBER, requirementWorkbook } from "../requirement-fixture";
 
 const run = ` ${Date.now().toString(36)}`;
@@ -136,4 +136,30 @@ test("two spellings are joined, get a logo and are separated again", async () =>
 
   await page.getByRole("button", { name: "Separate" }).click();
   await expect(page.getByText(`written as Acmee${run}`)).toHaveCount(0);
+});
+
+test("logos from one zip file go to the accounts they are named after", async () => {
+  await page.goto("/master-data/accounts");
+  const picture = new Uint8Array(await readFile("public/ctadel-logo.png"));
+  const zip = zipSync({
+    [`logos/acmee${run}.png`]: picture,
+    "logos/Nobody at all.png": picture,
+    "notes.txt": new Uint8Array([1]),
+  });
+  const input = page.getByLabel("Logo files");
+  await input.setInputFiles({
+    name: "a.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from("no"),
+  });
+  await expect(page.getByText("This zip file could not be read.")).toBeVisible();
+  await input.setInputFiles({
+    name: "logos.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from(zip),
+  });
+  await expect(page.getByText("Nobody at all.png: No account has this name.")).toBeVisible();
+  await page.getByRole("button", { name: "Save 1 logo" }).click();
+  await expect(page.getByText("1 logo saved.")).toBeVisible();
+  await expect(page.getByRole("img", { name: `Acmee${run} logo` })).toBeVisible();
 });

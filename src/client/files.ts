@@ -1,7 +1,9 @@
+import { unzipSync } from "fflate";
 import { auditFilters, AUDIT_ROWS, type AuditEntry } from "@/lib/audit";
 import { today } from "@/lib/dates";
 import type { FeedbackFields, ImportedComment } from "@/lib/feedback";
 import { base64, fromBase64 } from "@/lib/file-type";
+import { logoProblem, MAX_LOGO, type LogoFile } from "@/lib/logo-files";
 import { readPeriod, type ReportRow } from "@/lib/reports/figures";
 import type { Format } from "@/lib/reports/make";
 import { readParticipation } from "@/lib/reports/source";
@@ -9,7 +11,7 @@ import type { RequirementValues } from "@/lib/requirement";
 import { FILE_TOO_LARGE, MAX_FILE_BYTES, type FormState } from "@/lib/utils";
 import type { ParsedWorkbook } from "@/lib/workbook";
 import { WORKBOOK_NAMES, type WorkbookKind } from "@/lib/workbook-names";
-import { get, getBytes, post, safely, settle, type Answer } from "./api";
+import { get, getBytes, post, refresh, safely, settle, type Answer } from "./api";
 import { inBackground } from "./background";
 import { loadReportData } from "./report-data";
 
@@ -220,19 +222,57 @@ export const restoreVersion = (id: string, kind: WorkbookKind) => () =>
     return openPreview(kind, name, data, id);
   });
 
-const MAX_LOGO = 1024 * 1024;
+const sendLogo = (id: string, bytes: Uint8Array) => post<Answer>("logo", base64(bytes), { id });
 export const saveLogo = (id: string) => (_: FormState, data: FormData) =>
   safely(async () => {
     const file = data.get("file") as File;
     if (!file?.size) return { error: "Choose a picture first." };
     if (file.size > MAX_LOGO) return { error: "Use a picture under 1 MB." };
     const bytes = await contents(file);
-    const { readLogo } = await import("@/lib/reports/logo");
-    const logo = readLogo(bytes);
-    if (!logo || logo.width < 20 || logo.height < 20 || Math.max(logo.width, logo.height) > 6000)
-      return { error: "Use a PNG or JPEG picture between 20 and 6,000 pixels on each side." };
-    return settle(await post<Answer>("logo", base64(bytes), { id }));
+    const error = logoProblem(bytes);
+    return error ? { error } : settle(await sendLogo(id, bytes));
   });
+
+const MOST_LOGOS = 200;
+/** The pictures themselves, also those inside a zip file. */
+export async function readLogoFiles(files: File[]): Promise<LogoFile[]> {
+  if (files.some((f) => f.size > MAX_FILE_BYTES)) throw new Error(FILE_TOO_LARGE);
+  const found: LogoFile[] = [];
+  for (const file of files) {
+    const bytes = await contents(file);
+    if (!/\.zip$/i.test(file.name)) {
+      found.push({ name: file.name, data: bytes });
+      continue;
+    }
+    let inside = 0;
+    const pictures = unzipSync(bytes, {
+      filter: (f) =>
+        /\.(png|jpe?g)$/i.test(f.name) &&
+        !/(^|\/)(\.|__MACOSX)/.test(f.name) &&
+        f.originalSize <= MAX_LOGO &&
+        ++inside <= MOST_LOGOS,
+    });
+    for (const [name, data] of Object.entries(pictures))
+      found.push({ name: name.split("/").at(-1)!, data });
+  }
+  if (found.length > MOST_LOGOS) throw new Error(`Choose up to ${MOST_LOGOS} pictures at a time.`);
+  return found;
+}
+/** One request each, so a fault half way keeps the logos that were saved before it. */
+export async function saveLogos(
+  logos: { id: string; data: Uint8Array }[],
+  saved: (id: string) => void,
+): Promise<FormState> {
+  const result = await safely(async () => {
+    for (const { id, data } of logos) {
+      const { error } = await sendLogo(id, data);
+      if (error) return { error };
+      saved(id);
+    }
+  });
+  refresh();
+  return result;
+}
 
 export async function exportAudit(search: Record<string, string>) {
   const rows: AuditEntry[] = [];
