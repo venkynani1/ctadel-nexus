@@ -21,9 +21,9 @@ The workbook is not changed.
 
 ## What counts
 
-- A training counts once, in the month it **began**, as in the team's November 2026 presentation. The team chose this on
-  24 December 2026 in place of counting it in every month it ran in. Trainings that began earlier and were still running are
-  listed in the Excel file, but they are not in the totals.
+- A training counts in **every month it ran in**, from its first day to its last. One from 20 November to 5 December is On
+  Going in November and Completed in December. The team chose this on 29 December 2026; before, a training counted only in the
+  month it began. A year counts each training once, so the months can add up to more than the year.
 - Its status is the one at the end of the period. One that was completed later was still On Going, and the Excel file shows
   the workbook's own status beside it.
 - Dates are never guessed. Trainings whose dates are month names, blank or look wrong are listed under Data

@@ -36,7 +36,10 @@ export default function DashboardPage({ data, user, search }: PageProps<Data>) {
 
   return (
     <>
-      <PageHeader title="Dashboard" description={`Trainings that began in ${year}.`} />
+      <PageHeader
+        title="Dashboard"
+        description={`Trainings that ran in ${year}. One that runs into another month counts in both months.`}
+      />
       {years.length > 1 && (
         <nav aria-label="Year" className="mb-4 flex gap-1">
           {years.map((y) => (

@@ -190,11 +190,11 @@ type Content = (eyebrow: string, title: string, note: string) => Slide;
 function overview(facts: ReportFacts, parts: Parts): Slide[] {
   const { report } = facts;
   const { totals, period } = report;
-  const carried = report.continuing.length;
+  const carried = report.beganEarlier.length;
   const split = combined(totals)
     ? ` On Going ${totals.ongoing}, Scheduled ${totals.scheduled}.`
     : "";
-  const note = `${basisLine(report)}.${carried ? ` ${carried} more began earlier and still ran.` : ""}${split} ${sourceLine(facts)}.`;
+  const note = `${basisLine(report)}.${carried ? ` ${carried} of them began earlier.` : ""}${split} ${sourceLine(facts)}.`;
   const widths = [1_881_561, 2_060_859, 1_665_625, 3_133_634, 1_431_340, 1_130_335];
   const y = 2_670_048;
   const groups = report.categories.length ? report.categories : [];
@@ -283,7 +283,7 @@ function accountCards(
     return [
       emptySlide(
         content("CTADEL", "CTaDel Training", ""),
-        "No CTaDel training began in this period.",
+        "No CTaDel training ran in this period.",
       ),
     ];
   return chunks(cards, 9).map((page, n) => {
@@ -441,7 +441,7 @@ function programmes(rows: CountedRow[], content: Content, measure: Measure): Sli
     return [
       emptySlide(
         content("EXTERNAL PROGRAMS", "External Trainings", ""),
-        "No external training began in this period.",
+        "No external training ran in this period.",
       ),
     ];
   return Array.from({ length: total }, (_, n) => {
@@ -469,7 +469,7 @@ function comparison({ months = [] }: ReportFacts, content: Content): Slide {
   const slide = content(
     "MONTHLY COMPARISON",
     "Trainings Each Month",
-    "Each month as in its own report. A training counts once, in the month it began.",
+    "Each month as in its own report. A training counts in every month it ran in, so the months can add up to more than the year.",
   );
   slide.frame("rIdChart", { x: LEFT, y: 1_260_000, w: WIDTH, h: 2_860_000 });
   slide.chart = "rIdChart";

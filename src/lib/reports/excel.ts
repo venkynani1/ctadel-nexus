@@ -46,8 +46,8 @@ export const sourceLine = ({ source }: Pick<ReportFacts, "source">) =>
     : `Source: ${source.name} workbook`;
 export const basisLine = ({ period }: Report) =>
   period.type === "monthly"
-    ? `Trainings that began in ${period.label}, with their status at month end`
-    : `Trainings that began in ${period.label}`;
+    ? `Trainings that ran in ${period.label}, with their status at month end`
+    : `Trainings that ran in ${period.label}`;
 
 const DETAIL_COLUMNS: [string, number, (r: CountedRow) => Cell][] = [
   ["Category", 16, (r) => c(r.category)],
@@ -140,7 +140,7 @@ function summarySheet(facts: ReportFacts): Sheet {
     measure("   Scheduled", r.totals.scheduled, countWhere(n, null, "", "scheduled")),
     measure("WIP", r.totals.wip, countWhere(n, null, "", "wip")),
     measure("Cancelled", r.totals.cancelled, countWhere(n, null, "", "cancelled")),
-    measure("Began earlier and still ran, not counted", r.continuing.length),
+    measure("Began earlier, included in the total", r.beganEarlier.length),
     [],
     [c("By category", "section")],
   ];
@@ -150,7 +150,7 @@ function summarySheet(facts: ReportFacts): Sheet {
     [c(`Requirements received in ${r.period.label}`, "section")],
     [
       c(
-        "A different measure: the month the requirement came in, not the month the training began. Do not add it to the totals above.",
+        "A different measure: the month the requirement came in, not the months the training ran in. Do not add it to the totals above.",
         "subtitle",
       ),
     ],
@@ -299,7 +299,7 @@ function monthsSheet({ report: r, months = [] }: ReportFacts): Sheet {
       [c(`Monthly comparison, ${r.period.label}`, "title")],
       [
         c(
-          "Each month as in its own report. A training counts once, in the month it began.",
+          "Each month as in its own report. A training counts in every month it ran in, so the months can add up to more than the year.",
           "subtitle",
         ),
       ],

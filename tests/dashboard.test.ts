@@ -10,7 +10,7 @@ import { actAs, addUser, inTransaction, sql } from "./db";
 afterAll(() => sql.end());
 
 describe("monthly activity", () => {
-  it("counts a training once, in the month it began, and leaves doubtful dates out", () =>
+  it("counts a training in every month it ran in, once in the year, and leaves doubtful dates out", () =>
     inTransaction(async (tx) => {
       // A far-off year keeps this independent of any data already in the database.
       await tx`insert into training_batches (course_title, start_date, end_date, date_quality, status_key, source)
@@ -23,8 +23,8 @@ describe("monthly activity", () => {
         (select id from master_workbooks where kind = 'requirement_status')`;
       await actAs(tx, await addUser(tx, "super_admin"));
       const f = trainingFigures(await loadReport(tx), 2098, "2098-12-31");
-      expect(f.months.map((m) => m.value)).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-      expect(f.totals).toMatchObject({ total: 1, completed: 1, scheduled: 0 });
+      expect(f.months.map((m) => m.value)).toEqual([2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+      expect(f.totals).toMatchObject({ total: 2, completed: 2, scheduled: 0 });
       expect(f.years).toContain(2097);
     }));
 });

@@ -4,7 +4,7 @@ import { today } from "@/lib/dates";
 import type { FeedbackFields, ImportedComment } from "@/lib/feedback";
 import { base64, fromBase64 } from "@/lib/file-type";
 import { logoProblem, MAX_LOGO, type LogoFile } from "@/lib/logo-files";
-import { readPeriod, type ReportRow } from "@/lib/reports/figures";
+import { ranIn, readPeriod, type Period, type ReportRow } from "@/lib/reports/figures";
 import type { Format } from "@/lib/reports/make";
 import { readParticipation } from "@/lib/reports/source";
 import type { RequirementValues } from "@/lib/requirement";
@@ -50,7 +50,7 @@ export async function makeReport(form: Form) {
         )
       : undefined;
   const logos =
-    format === "powerpoint" && period.type === "monthly" ? await loadLogos(rows, period.from) : [];
+    format === "powerpoint" && period.type === "monthly" ? await loadLogos(rows, period) : [];
   return made(
     "training_reports",
     await inBackground(
@@ -64,11 +64,10 @@ export async function makeReport(form: Form) {
     ),
   );
 }
-/** The logos of the accounts that began a training in this month. */
-async function loadLogos(rows: ReportRow[], from: string) {
-  const month = from.slice(0, 7);
+/** The logos of the accounts that have a training in this month. */
+async function loadLogos(rows: ReportRow[], period: Period) {
   const wanted = new Set(
-    rows.flatMap((r) => (r.account && r.start?.startsWith(month) ? [r.account.toLowerCase()] : [])),
+    rows.flatMap((r) => (r.account && ranIn(r, period) ? [r.account.toLowerCase()] : [])),
   );
   if (!wanted.size) return [];
   const { logos } = await get<{ logos: { id: string; name: string }[] }>("report-logos");

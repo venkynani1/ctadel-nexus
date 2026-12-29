@@ -134,11 +134,9 @@ const nameMonth = (v: string | null) => {
 };
 const index = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
 
-/** The team counts a training once, in the month it began, as in its November 2026 presentation. */
-export const beganIn = (r: ReportRow, p: Period) =>
-  r.dateQuality === "exact" && r.start! >= p.from && r.start! <= p.to;
-const stillRunningIn = (r: ReportRow, p: Period) =>
-  r.dateQuality === "exact" && r.start! < p.from && r.end! >= p.from;
+/** The team counts a training in every month it ran in, from the first day to the last. */
+export const ranIn = (r: ReportRow, p: Period) =>
+  r.dateQuality === "exact" && r.start! <= p.to && r.end! >= p.from;
 
 const cameInDuring = (r: ReportRow, p: Period) =>
   r.receivedMonth !== null && r.receivedMonth >= p.from && r.receivedMonth <= p.to;
@@ -215,9 +213,9 @@ export type Report = {
   totals: Totals;
   categories: Group[];
   accounts: Group[];
-  /** Began earlier and still ran in the period. Named, but counted in the month they began. */
-  continuing: ReportRow[];
-  /** Began in the period, but the status is not one the report counts. */
+  /** Those of the counted trainings that began before the period. */
+  beganEarlier: CountedRow[];
+  /** Ran in the period, but the status is not one the report counts. */
   otherStatus: ReportRow[];
   /** Without usable dates, but may belong to the period. Never counted. */
   undated: Undated[];
@@ -234,16 +232,13 @@ export function buildReport(
   today = new Date().toISOString().slice(0, 10),
 ): Report {
   const undated: Undated[] = [];
-  const continuing: ReportRow[] = [];
   const otherStatus: ReportRow[] = [];
   const counted: CountedRow[] = [];
-  const repeated = rows.filter((r) => r.repeats && beganIn(r, period));
+  const repeated = rows.filter((r) => r.repeats && ranIn(r, period));
   const once = rows.filter((r) => !r.repeats);
   for (const r of once) {
     const reason = undatedReason(r, period);
-    const began = beganIn(r, period);
-    if (r.column && stillRunningIn(r, period)) continuing.push(r);
-    if (!began && !reason) continue;
+    if (!ranIn(r, period) && !reason) continue;
     if (!r.column) otherStatus.push(r);
     else if (reason) undated.push({ row: r, reason });
     else {
@@ -269,7 +264,7 @@ export function buildReport(
     totals,
     categories,
     accounts,
-    continuing,
+    beganEarlier: counted.filter((r) => r.start! < period.from),
     otherStatus,
     undated,
     repeated,
@@ -299,11 +294,6 @@ function check(r: Report, today: string): Check[] {
     "Duplicates",
     r.repeated,
     `${plural(r.repeated.length, "training is", "trainings are")} entered twice. Counted once, and the repeated row is left out.`,
-  );
-  warn(
-    "Began earlier",
-    r.continuing,
-    `${plural(r.continuing.length, "training", "trainings")} began earlier and still ran in this period. Counted where they began, not here.`,
   );
   const words = [...new Set(r.otherStatus.map((x) => x.status ?? "blank"))].join(", ");
   warn(

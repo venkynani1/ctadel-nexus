@@ -119,7 +119,7 @@ function PeriodReport({
   if (!report.counted.length)
     return (
       <Card>
-        <EmptyState>No training began in {period.label}.</EmptyState>
+        <EmptyState>No training ran in {period.label}.</EmptyState>
       </Card>
     );
   const left = leftOut(report);

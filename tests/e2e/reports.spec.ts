@@ -56,7 +56,7 @@ test("the Requirement workbook is imported and becomes the source of the reports
 test("a monthly report is downloaded with one click", async () => {
   await page.goto("/training-reports?month=11&year=2026");
   await page.getByLabel("Month").selectOption("October");
-  await expect(figure("Total trainings")).toHaveText("6");
+  await expect(figure("Total trainings")).toHaveText("7");
   await expect(page.getByText("Not in the total: 1 without usable dates, 1 with a")).toBeVisible();
   const deck = await make("PowerPoint");
   expect(deck.name).toBe("CTaDel_External_Trainings_Oct26.pptx");
@@ -72,7 +72,7 @@ test("the AI settles a training that may be entered twice", async () => {
   await page.getByRole("button", { name: "Test and save" }).click();
   await expect(page.getByText("Connected. The test request worked.")).toBeVisible();
   await page.goto("/training-reports?month=10&year=2026");
-  await expect(figure("Total trainings")).toHaveText("5");
+  await expect(figure("Total trainings")).toHaveText("6");
   await expect(page.getByText("Not in the total: 1 entered twice")).toBeVisible();
   expect((await make("Excel")).text).toContain("Already entered in sheet 2026");
   await page.goto("/administration/ai");
@@ -101,7 +101,7 @@ test("a sheet can be left out, and a status can count elsewhere", async () => {
   await expect(page.getByText("Saved. New reports count statuses")).toBeVisible();
   await page.goto("/training-reports?month=10&year=2026");
   await expect(figure("Cancelled")).toHaveText("0");
-  await expect(figure("Completed")).toHaveText("3");
+  await expect(figure("Completed")).toHaveText("4");
 
   await page.goto("/training-reports/settings");
   await page.getByLabel("Demand Based").check();
