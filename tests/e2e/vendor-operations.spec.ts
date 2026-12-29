@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import postgres from "postgres";
 import { docx } from "../fixtures";
 
 // Needs tests/e2e/fake-ai.mjs running and the app started with ANTHROPIC_BASE_URL=http://localhost:9100.
@@ -31,6 +32,22 @@ test("the AI key is tested before it is saved, and never shown again", async () 
   await expect(page.getByText("Ends in 1234")).toBeVisible();
   await page.reload();
   expect(await page.content()).not.toContain("test-key-1234");
+});
+
+test("a key locked with another CREDENTIALS_KEY is explained and can be replaced", async () => {
+  test.skip(!process.env.DATABASE_URL, "Needs the test database");
+  const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+  await sql`update nexus.integration_credentials set ciphertext = sha256('other') || sha256('key')
+    where integration_key = 'ai'`;
+  await sql.end();
+  await page.reload();
+  await page.getByRole("button", { name: "Test connection" }).click();
+  await expect(page.getByText(/The saved AI key cannot be read/)).toBeVisible();
+  await page.getByLabel("API key").fill("test-key-5678");
+  await page.getByRole("button", { name: "Test and save" }).click();
+  await expect(page.getByText("Ends in 5678")).toBeVisible();
+  await page.getByRole("button", { name: "Test connection" }).click();
+  await expect(page.getByText("The connection works.")).toBeVisible();
 });
 
 test("a Word requirement becomes a reviewed record, then an email", async () => {

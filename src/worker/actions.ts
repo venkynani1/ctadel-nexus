@@ -42,7 +42,17 @@ const json = (v: unknown) => JSON.stringify(v);
 const audit = (action: string, entity: string, id: string | null, details: unknown = {}) =>
   sql`select write_audit(${action}, ${entity}, ${id}::text, ${json(details)}::jsonb)`;
 
-async function connection(c: Context, need: Need, extra: Sql[] = []) {
+/** Null when the key was locked with another CREDENTIALS_KEY than the server has now. */
+function unlock(hex: string) {
+  try {
+    return decrypt(Buffer.from(hex, "hex"), "ai");
+  } catch {
+    return null;
+  }
+}
+
+/** With `replacing`, a saved key that cannot be read counts as none, so that it can be replaced. */
+async function connection(c: Context, need: Need, extra: Sql[] = [], replacing = false) {
   const { user, results } = await as(
     c,
     need,
@@ -55,14 +65,18 @@ async function connection(c: Context, need: Need, extra: Sql[] = []) {
     true,
   );
   const found = JSON.parse(results[0]) as { config: AiConfig; key: string } | null;
+  const apiKey = found && unlock(found.key);
+  if (found && apiKey === null && !replacing)
+    throw new AiError(
+      "The saved AI key cannot be read, because CREDENTIALS_KEY on the server has changed. A Super Admin can enter the AI key again.",
+    );
   return {
     user,
     results: results.slice(1),
-    connection: found && {
-      ...found.config,
-      apiKey: decrypt(Buffer.from(found.key, "hex"), "ai"),
-      anthropicUrl: c.env.ANTHROPIC_BASE_URL,
-    },
+    connection:
+      found && apiKey !== null
+        ? { ...found.config, apiKey, anthropicUrl: c.env.ANTHROPIC_BASE_URL }
+        : null,
   };
 }
 const hourlyLimit = value(
@@ -251,7 +265,7 @@ export const ACTIONS_BY_NAME: Record<string, Action> = {
         return {
           error: "Enter the provider's public https address, such as https://api.example.com/v1.",
         };
-      const { connection: before } = await connection(c, this.need);
+      const { connection: before } = await connection(c, this.need, [], true);
       // A saved key is never sent to a different provider or address.
       const kept =
         before?.provider === provider && before.baseUrl === baseUrl ? before.apiKey : null;
