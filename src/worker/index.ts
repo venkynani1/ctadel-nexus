@@ -3,6 +3,7 @@ import { sessionCookie } from "../lib/cookies";
 import { AUDIT_ROWS } from "../lib/audit";
 import { ACTIONS_BY_NAME, actionError, FILE_NEEDS, UPLOAD, type Context } from "./actions";
 import { enter, list, one, sql, transaction, value, type Env, type Need, type Sql } from "./db";
+import { AiError } from "./ai/client";
 import templates from "./generated/templates.bin";
 import packed from "./generated/templates.json";
 import {
@@ -313,6 +314,7 @@ export default {
       return await write(path, request, url, c);
     } catch (cause) {
       if (cause instanceof NotFound) return say("Not found.", 404);
+      if (cause instanceof AiError) return say(cause.message, 409);
       const { code, name } = cause as { code?: string; name?: string };
       const refusal = REFUSALS[code ?? ""];
       if (refusal) return say(refusal[1], refusal[0]);
